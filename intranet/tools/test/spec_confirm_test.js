@@ -301,6 +301,46 @@ async function part2(){
   const GS=fs.readFileSync(path.join(ROOT,'intranet/field-script/Code.gs'),'utf8');
   ok('서버 39: 소스 — 머리말 v10 · 지우는 동작 없음 (deleteRow·clear·setTrashed·removeFile·deleteSheet)',/현장소통 Code\.gs 2026-11-28 v10/.test(GS)&&!/deleteRow|deleteRows|\.clear\(|setTrashed|removeFile|deleteSheet/.test(GS));
   ok('서버 40: 소스 — 실제 고객 이름·확인 번호가 든 일괄 등록(Import.gs)은 저장소에 없음',!/var ROWS = \[|importSeed|setupAll/.test(GS));
+  // ===== 검토 권고 (2026-11-28 v11-fix2): 프로젝트 폴더·휴지통·확인한 버전 다시 보내기·출입증 이름 '관리' =====
+  {const Y=serverWithSite(),S2=Y.S,c2=Y.code,F2=Y.F,T2=Y.tk(),Dv=S2.ctx.DriveApp,it=S2.st.drive.items;
+   const blob=(n,mime,size)=>({_name:n,getContentType:()=>mime,getBytes:()=>new Array(size).fill(1)});
+   const root=Dv.getFolderById(ATT),other=root.createFolder('P-2611-902 다른 프로젝트'),near=root.createFolder('P-2611-9015 번호가 더 긴 폴더'),sub=Dv.getFolderById(Object.keys(it).find(k=>it[k].name==='P-2611-901 시험 현장 욕실')).createFolder('도면');
+   const G={other:other.createFile(blob('다른 프로젝트 도면.pdf','application/pdf',200)).getId(),near:near.createFile(blob('비슷한 번호.pdf','application/pdf',200)).getId(),top:root.createFile(blob('첨부 폴더에 바로.pdf','application/pdf',200)).getId(),sub:sub.createFile(blob('안쪽 폴더 도면.pdf','application/pdf',200)).getId()};
+   let q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(1,'정진혁',{fl:[{i:F2.img,n:'타일.jpg'},{i:G.sub,n:'안쪽 폴더 도면.pdf'},{i:G.other,n:'다른 프로젝트 도면.pdf'},{i:G.near,n:'비슷한 번호.pdf'},{i:G.top,n:'첨부 폴더에 바로.pdf'}]})});
+   ok('서버 41: 인트라넷 첨부 바로 아래 폴더 이름이 이 현장 프로젝트 번호로 시작할 때만 받음 (이 프로젝트 폴더·그 안쪽 폴더 2개 받음 · 다른 프로젝트 폴더·번호가 더 긴 폴더·첨부 폴더에 바로 놓인 파일 3개 거절)',q.ok&&q.files===2&&q.skipped.length===3&&q.skipped.every(x=>/이 프로젝트 폴더 밖/.test(x)),JSON.stringify(q));
+   const cur=JSON.parse(Y.rows('확정 마감재·도면').slice(-1)[0][8]).map(f=>f.id);ok('서버 41-2: 저장된 파일 목록에 다른 프로젝트 파일 번호 없음',cur.length===2&&cur.includes(F2.img)&&cur.includes(G.sub)&&!cur.includes(G.other),cur.join());
+   q=S2.post({a:'specFile',s:c2,pin:'5678',id:G.other});ok('서버 41-3: 고객이 다른 프로젝트 파일 번호로 요청해도 거절',!q.ok&&/찾을 수 없어요/.test(q.error));
+   // 프로젝트 번호가 없는 현장: 파일은 거절 · 마감재 목록만
+   {const a=S2.post({a:'addSite',pw:PW,name:'번호 없는 현장',pin:'2222'});q=S2.post({a:'specPush',pw:T2,s:a.code,spec:Y.spec(1,'정진혁',{fl:[{i:F2.img,n:'타일.jpg'},{i:F2.pdf,n:'평면도.pdf'}]})});
+    const row=Y.rows('확정 마감재·도면').filter(x=>x[1]===a.code);
+    ok('서버 42: 프로젝트 번호가 없는 현장 → 파일은 모두 거절하고 알려 줌 · 마감재 목록만 저장',a.ok&&q.ok&&q.files===0&&q.items===2&&q.skipped.length===2&&q.skipped.every(x=>/프로젝트 번호가 없는 현장/.test(x))&&row.length===1&&row[0][8]==='[]',JSON.stringify(q));
+    q=S2.post({a:'specPush',pw:T2,s:a.code,spec:{ver:2,by:'정진혁',at:'',it:[],fl:[{i:F2.img,n:'타일.jpg'}]}});ok('서버 42-2: 번호 없는 현장에 파일만 보내면 내용이 비어 거절',!q.ok&&/비어 있어요/.test(q.error),JSON.stringify(q))}
+   // 휴지통
+   it[F2.pdf].trashed=true;q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(2,'정진혁')});
+   ok('서버 43: 휴지통에 있는 파일은 받지 않고 알려 줌 (그림 1개만 받음)',q.ok&&q.files===1&&q.skipped.length===1&&/휴지통/.test(q.skipped[0]),JSON.stringify(q));it[F2.pdf].trashed=false;
+   q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(3,'정진혁')});ok('서버 43-2: (준비) v3 = 그림 + PDF',q.ok&&q.files===2);
+   q=S2.post({a:'specFile',s:c2,pin:'5678',id:F2.pdf});const ok0=q.ok;it[F2.pdf].trashed=true;q=S2.post({a:'specFile',s:c2,pin:'5678',id:F2.pdf});const q2=S2.post({a:'specFile',pw:T2,s:c2,id:F2.pdf});
+   ok('서버 44: 확정본에 든 파일이 나중에 휴지통에 가면 내주지 않음 (고객·직원 모두)',ok0&&!q.ok&&/찾을 수 없어요/.test(q.error)&&!q2.ok,JSON.stringify([q,q2]));it[F2.pdf].trashed=false;
+   it[F2.img].trashed=true;q=S2.post({a:'specFile',s:c2,pin:'5678',id:F2.img});ok('서버 44-2: 그림도 휴지통에 가면 내주지 않음',!q.ok&&/찾을 수 없어요/.test(q.error));it[F2.img].trashed=false;
+   const keep=it[F2.img].parent;it[F2.img].parent=other.getId();q=S2.post({a:'specFile',s:c2,pin:'5678',id:F2.img});ok('서버 45: 확정본에 든 파일이 나중에 다른 프로젝트 폴더로 옮겨지면 내주지 않음 (내줄 때 폴더 다시 확인)',!q.ok&&/찾을 수 없어요/.test(q.error));it[F2.img].parent=keep;
+   q=S2.post({a:'specFile',s:c2,pin:'5678',id:F2.img});ok('서버 45-2: 제자리로 돌아오면 다시 나감',q.ok&&q.kind==='img');
+   // 고객이 확인한 버전 번호로 다른 내용을 다시 보내기
+   q=S2.post({a:'specSeen',s:c2,pin:'5678',ver:3});const seenAt=q.seenAt,n0=Y.rows('확정 마감재·도면').length;
+   q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(3,'정진혁',{it:[['욕실','벽 타일','다른 타일로 바꿈']]})});
+   ok('서버 46: 고객이 확인한 버전(v3) 번호로 다른 내용을 다시 보내면 거절 + ‘새 버전으로 올려 주세요’ · 줄 안 늘어남',!q.ok&&/새 버전으로 올려 주세요/.test(q.error)&&Y.rows('확정 마감재·도면').length===n0&&S2.post({a:'site',s:c2,pin:'5678'}).spec.items[0][2]==='포세린 600각 라이트베이지',JSON.stringify(q));
+   q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(3,'정진혁',{fl:[{i:F2.img,n:'욕실 타일 시안.jpg'}]})});ok('서버 46-2: 파일만 달라도 거절',!q.ok&&/새 버전으로 올려 주세요/.test(q.error)&&Y.rows('확정 마감재·도면').length===n0,JSON.stringify(q));
+   q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(3,'정진혁')});ok('서버 46-3: 같은 내용은 지금처럼 받고 줄을 늘리지 않음',q.ok&&q.same===true&&Y.rows('확정 마감재·도면').length===n0,JSON.stringify(q));
+   S2.post({a:'specPush',pw:T2,s:c2,spec:{cancel:1}});q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(3,'정진혁',{it:[['욕실','벽 타일','취소 뒤 다른 내용']]})});
+   ok('서버 46-4: 확정 취소 뒤에도 확인한 버전 번호로 다른 내용은 거절',!q.ok&&/새 버전으로 올려 주세요/.test(q.error)&&S2.post({a:'site',s:c2,pin:'5678'}).spec===null,JSON.stringify(q));
+   q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(3,'정진혁')});const s3=S2.post({a:'site',s:c2,pin:'5678'}).spec;
+   ok('서버 46-5: 확정 취소 뒤 같은 내용 다시 확정은 받음 · 고객 확인 날짜 그대로 이어짐',q.ok&&!q.same&&s3&&s3.ver===3&&s3.seenAt===seenAt,JSON.stringify([q,s3&&s3.seenAt]));
+   q=S2.post({a:'specPush',pw:T2,s:c2,spec:Y.spec(4,'정진혁',{it:[['욕실','벽 타일','새 버전 내용']]})});ok('서버 46-6: 바뀐 내용은 새 버전(v4)으로는 받음 · 고객 확인은 다시 빈 값',q.ok&&q.ver===4&&S2.post({a:'site',s:c2,pin:'5678'}).spec.seenAt==='',JSON.stringify(q));
+   // 출입증 이름이 '관리'
+   const n1=Y.rows('확정 마감재·도면').length;q=S2.post({a:'specPush',pw:Y.tk('관리'),s:c2,spec:Y.spec(5,'최윤수')});const qc=S2.post({a:'specPush',pw:Y.tk('관리'),s:c2,spec:{cancel:1}});
+   ok('서버 47: 출입증 이름이 ‘관리’여도 관리로 보지 않음 (보내기·내리기 거절 · 줄 그대로)',!q.ok&&/대표·이봄이 실장·정진혁 실장만/.test(q.error)&&!qc.ok&&Y.rows('확정 마감재·도면').length===n1&&S2.post({a:'site',s:c2,pin:'5678'}).spec.ver===4,JSON.stringify([q,qc]));
+   q=S2.post({a:'specPush',pw:PW,s:c2,spec:Y.spec(5,'최윤수')});const lastRow=Y.rows('확정 마감재·도면').slice(-1)[0];
+   ok('서버 47-2: 관리 비밀번호로 들어온 요청은 예전처럼 받음 (보낸 사람 ‘관리’)',q.ok&&q.ver===5&&lastRow[6]==='관리',JSON.stringify(q));
+   ok('서버 47-3: 소스 — SPEC_SENDERS 에 ‘관리’ 없음 · doGet v:10 그대로',!S2.ctx.SPEC_SENDERS.includes('관리')&&S2.ctx.SPEC_SENDERS.join()==='최윤수,이봄이,정진혁'&&JSON.parse(S2.ctx.doGet({parameter:{}}).text).v===10)}
 }
 
 async function part3(b){

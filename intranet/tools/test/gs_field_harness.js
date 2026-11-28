@@ -25,7 +25,7 @@ module.exports=function makeServer(opt){opt=opt||{};
   let fid=0;const items={};st.drive={items,fail:{}};
   const iter=a=>{let i=0;return {hasNext:()=>i<a.length,next:()=>a[i++]}};
   const kids=(id,kind)=>Object.keys(items).filter(k=>items[k].parent===id&&items[k].kind===kind);
-  const fileObj=id=>({getParents:()=>iter(items[id].parent?[folderObj(items[id].parent)]:[]) /* v10(2026-11-28): 확정본 파일이 허용 폴더 안인지 확인용 */,getId:()=>id,getUrl:()=>'https://drive.test/x/'+id,getName:()=>items[id].name,getSize:()=>items[id].size||0,getMimeType:()=>items[id].mime||'',getDateCreated:()=>new Date(),getBlob:()=>Utilities.newBlob([],items[id].mime)});
+  const fileObj=id=>({isTrashed:()=>!!items[id].trashed /* v10 권고(2026-11-28): 휴지통 흉내 — 시험에서 st.drive.items[id].trashed=true */,getParents:()=>iter(items[id].parent?[folderObj(items[id].parent)]:[]) /* v10(2026-11-28): 확정본 파일이 허용 폴더 안인지 확인용 */,getId:()=>id,getUrl:()=>'https://drive.test/x/'+id,getName:()=>items[id].name,getSize:()=>items[id].size||0,getMimeType:()=>items[id].mime||'',getDateCreated:()=>new Date(),getBlob:()=>Utilities.newBlob([],items[id].mime)});
   function folderObj(id){if(!items[id])items[id]={kind:'folder',name:id,parent:''};return {getParents:()=>iter(items[id].parent?[folderObj(items[id].parent)]:[]),getId:()=>id,getUrl:()=>'https://drive.test/f/'+id,getName:()=>items[id].name,
     createFolder:x=>{if(st.drive.fail.folder)throw new Error('drive fail');const nid='folder'+(++fid);items[nid]={kind:'folder',name:String(x),parent:id};return folderObj(nid)},
     getFoldersByName:x=>iter(kids(id,'folder').filter(k=>items[k].name===String(x)).map(folderObj)),getFolders:()=>iter(kids(id,'folder').map(folderObj)),

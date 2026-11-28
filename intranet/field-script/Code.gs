@@ -704,7 +704,7 @@ function withSite_(code, fn) {
 /* ---------- v10: 확정 마감재·도면 (인트라넷에서 확정한 최신 확정본만) ---------- */
 var SPEC_CONF = ['최윤수', '이봄이', '정진혁'];   // 인트라넷 확정 권한과 같은 이름만 받음
 var SPEC_ROOT_DEF = '1P0Rh3vBB1ApsUcpVXZsDrzr1mdVUWOor';   // '인트라넷 첨부' 폴더 하나만 (프로젝트 번호 폴더가 있는 곳). '설정' 탭 '확정본 파일 상위 폴더ID' 로 바꿈 — 공유 드라이브 최상위는 절대 넣지 않음
-var SPEC_SENDERS = ['관리'].concat(SPEC_CONF);   // 확정본을 보낼 수 있는 사람: 관리 비밀번호(대표) · 확정 권한 직원의 출입증
+var SPEC_SENDERS = SPEC_CONF.slice();   // 확정본을 보낼 수 있는 출입증 이름 (확정 권한 직원). 관리 비밀번호로 들어온 요청(대표)은 specPush 에서 따로 봄 — 출입증 이름이 '관리'여도 관리로 보지 않음
 /* 공유 드라이브 최상위 ID 모양(0A… 로 시작하는 짧은 ID)은 허용 폴더로 쓰지 않음 — 드라이브 전체(단가표·계약 서류)가 허용되는 것을 막음 */
 function isDriveRootId_(x) { x = String(x || ''); return x === 'root' || (/^0A/.test(x) && x.length <= 21); }
 var SPEC_FILE_MAX = 15 * 1024 * 1024, SPEC_PDF_SEND = 8 * 1024 * 1024;
@@ -721,31 +721,39 @@ function specRoots_(r) {
   ids = ids.map(function (x) { return String(x || '').trim(); }).filter(function (x) { return /^[A-Za-z0-9_-]{5,80}$/.test(x) && !isDriveRootId_(x); });
   return ids.length ? ids : [SPEC_ROOT_DEF];
 }
-/* 파일의 부모를 6단계까지 올라가며 허용 폴더 안에 있는지 */
-function underRoot_(file, roots) {
-  var it = file.getParents(), depth = 0;
+/* 파일의 부모를 6단계까지 올라가며 허용 폴더 안에 있는지.
+   허용 폴더(인트라넷 첨부) 바로 아래 폴더 이름이 그 현장의 프로젝트 번호(proj)로 시작할 때만 허용 — 다른 프로젝트 폴더의 파일·첨부 폴더에 바로 놓인 파일은 거절. proj 가 없으면 거절 */
+function projFolderOk_(name, proj) {
+  name = String(name || '').trim();
+  return !!proj && name.indexOf(proj) === 0 && !/^[0-9]/.test(name.slice(proj.length));
+}
+function underRoot_(file, roots, proj) {
+  if (!/^P-\d{4}-\d{3}$/.test(String(proj || ''))) return false;
+  var it = file.getParents(), depth = 0, prev = null;
   while (it && it.hasNext() && depth < 6) {
     var f = it.next();
     var fid = f.getId();
     if (isDriveRootId_(fid)) return false;   // 드라이브 최상위까지 올라갔으면 밖
-    if (roots.indexOf(fid) >= 0) return true;
-    it = f.getParents(); depth++;
+    if (roots.indexOf(fid) >= 0) return !!prev && projFolderOk_(prev.getName(), proj);
+    prev = f; it = f.getParents(); depth++;
   }
   return false;
 }
 /* 인트라넷이 보낸 파일 번호 목록 → 확인한 것만 [{id,name,mime,size}] (이미지·PDF · 15MB까지 · 허용 폴더 안). 나머지는 skipped 에 이름과 까닭 */
 function specFiles_(list, r) {
-  var ok = [], skipped = [], roots = specRoots_(r), seen = {};
+  var ok = [], skipped = [], roots = specRoots_(r), seen = {}, proj = r ? projOf_(r) : '';
   (Array.isArray(list) ? list : []).slice(0, 20).forEach(function (x) {
     x = x || {};
     var id = String(x.i || ''), name = clean_(x.n, 80);
     if (!/^[A-Za-z0-9_-]{5,80}$/.test(id) || seen[id]) return;
     seen[id] = 1;
+    if (!proj) { skipped.push((name || '파일') + ' (프로젝트 번호가 없는 현장 — 파일은 받지 않아요)'); return; }   // 프로젝트 번호 없는 현장은 마감재 목록만
     try {
       var f = DriveApp.getFileById(id), mime = String(f.getMimeType() || '');
+      if (f.isTrashed()) { skipped.push((name || '파일') + ' (휴지통에 있는 파일)'); return; }
       if (!/^image\/(jpeg|png|webp|gif)$/.test(mime) && mime !== 'application/pdf') { skipped.push((name || '파일') + ' (이미지·PDF 아님)'); return; }
       if (f.getSize() > SPEC_FILE_MAX) { skipped.push((name || '파일') + ' (15MB 넘음)'); return; }
-      if (!underRoot_(f, roots)) { skipped.push((name || '파일') + ' (인트라넷 첨부 폴더 밖)'); return; }
+      if (!underRoot_(f, roots, proj)) { skipped.push((name || '파일') + ' (인트라넷 첨부 › 이 프로젝트 폴더 밖)'); return; }
       ok.push({ id: id, name: name || clean_(f.getName(), 80), mime: mime, size: f.getSize() });
     } catch (e) { skipped.push((name || '파일') + ' (드라이브에서 못 읽음)'); }
   });
@@ -1363,7 +1371,8 @@ var ACTIONS = {
      줄은 덧붙이기만. 같은 버전·같은 내용이면 더하지 않음. 더 옛 버전은 거절 */
   specPush: function (req) {
     var who = admin_(req);
-    if (SPEC_SENDERS.indexOf(who) < 0) throw new Error('확정본은 대표·이봄이 실장·정진혁 실장만 보낼 수 있어요');   // by 글자만 믿지 않고 실제 보낸 사람(출입증 이름)을 봄
+    var byPw = !/^T:/.test(String(req.pw || ''));   // 출입증("T:")이 아니면 관리 비밀번호로 들어온 것 (admin_ 이 이미 확인함)
+    if (!(byPw && who === '관리') && SPEC_SENDERS.indexOf(who) < 0) throw new Error('확정본은 대표·이봄이 실장·정진혁 실장만 보낼 수 있어요');   // by 글자만 믿지 않고 실제 보낸 사람(출입증 이름)을 봄
     var proj = /^P-\d{4}-\d{3}$/.test(String(req.proj || '')) ? String(req.proj) : '';
     var r = req.s ? site_(req.s) : (proj ? rows_('sites').filter(function (x) { return x[13] !== 'Y' && projOf_(x) === proj; })[0] : null);
     if (!r) throw new Error('현장을 찾을 수 없어요 (인트라넷에서 ‘고객 공유 페이지 열기’를 먼저 눌러 주세요)');
@@ -1396,7 +1405,14 @@ var ACTIONS = {
       var c = specCur_(code);
       if (c && c.ver > ver) throw new Error('더 새 확정본(v' + c.ver + ')이 이미 올라와 있어요 (인트라넷을 새로 고친 뒤 다시 보내 주세요)');
       if (c && c.ver === ver && c.itemsJson === ij && c.filesJson === fj && c.by === by) same = true;
-      else append_('specs', [now_(), code, ver, '확정', by, at, who, ij, fj]);
+      else {
+        // 고객이 이미 '확인했어요'를 누른 버전 번호로 다른 내용을 보내면 거절 (확인 기록이 다른 내용에 붙지 않게). 같은 내용을 다시 확정하는 것은 받음
+        if (specSeenOf_(code, ver)) {
+          var P = rows_('specs').filter(function (x) { return x[1] === code && Number(x[2]) === ver && x[3] === '확정'; }), p0 = P[P.length - 1];
+          if (!p0 || String(p0[7] || '[]') !== ij || String(p0[8] || '[]') !== fj) throw new Error('고객이 이미 확인한 버전(v' + ver + ')이에요. 내용이 바뀌었으면 새 버전으로 올려 주세요. 확정본을 올리지 않았어요');
+        }
+        append_('specs', [now_(), code, ver, '확정', by, at, who, ij, fj]);
+      }
     } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
     if (!same) log_('확정본 받음', code, who, 'v' + ver + ' · 확정 ' + by + ' · 마감재 ' + items.length + '줄 · 파일 ' + fl.ok.length + '개' + (fl.skipped.length ? ' · 못 받은 파일 ' + fl.skipped.length + '개' : ''));
     return { ver: ver, items: items.length, files: fl.ok.length, skipped: fl.skipped, same: same };
@@ -1410,8 +1426,10 @@ var ACTIONS = {
     var c = specCur_(r[0]), id = String(req.id || '');
     var f = c ? specJson_(c.filesJson).filter(function (x) { return x && x.id === id; })[0] : null;
     if (!f) throw new Error('파일을 찾을 수 없어요 (화면을 새로 고쳐 주세요)');
-    if (f.mime !== 'application/pdf') return { data: photoData_(id), name: f.name, kind: 'img' };
     var file = DriveApp.getFileById(id);
+    // 내줄 때도 다시 확인: 휴지통에 간 파일 · 그 사이 다른 폴더로 옮겨진 파일은 내주지 않음
+    if (file.isTrashed() || !underRoot_(file, specRoots_(r), projOf_(r))) throw new Error('파일을 찾을 수 없어요 (화면을 새로 고쳐 주세요)');
+    if (f.mime !== 'application/pdf') return { data: photoData_(id), name: f.name, kind: 'img' };
     if (file.getSize() > SPEC_PDF_SEND) throw new Error('파일이 커서 여기서는 열 수 없어요 (담당자에게 요청해 주세요)');
     return { data: 'data:application/pdf;base64,' + Utilities.base64Encode(file.getBlob().getBytes()), name: f.name, kind: 'pdf' };
   },

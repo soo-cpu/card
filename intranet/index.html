@@ -2037,8 +2037,9 @@ const saZ=()=>SA.z||(isMob()?.75:1);
 const saStart=()=>saAdd(saMon(SA.anchor||saToday()),-SA_BACK[SA.weeks]); // 주간 막대의 첫 날 (월요일)
 // 늦은 공정 판정 — 대표 현황판(E · ceoCount)과 현장 일정(C)이 같이 씀: 공정표의 공정별 마지막 끝 날짜가 T(오늘)보다 앞인데 그 공정 진행률이 100% 가 아님.
 // 끝난 단계(준공·사후관리·종료·미계약 종료)와 전체 진행률 100% 현장은 없음. → [[공정, 끝 날짜], …] 끝 날짜 빠른 순
-function saLateProcs(p,T){const sc=(Array.isArray(p&&p.sched)?p.sched:[]).filter(x=>x&&x.proc&&x.start);if(!sc.length||CEO_DONE.includes(p.stage))return [];
-  const last={};sc.forEach(x=>{const e=String(x.end||x.start);if(!last[x.proc]||last[x.proc]<e)last[x.proc]=e});let st=null;try{st=pgState(p)}catch(e){}
+// 날짜 읽기는 saSched 하나로 (v0.99-58 검토 권고): 날짜 모양이 아닌 줄은 빼고, 끝이 비었거나 시작보다 앞이면 시작 날짜를 끝으로 봄 — 막대와 늦음 판정이 어긋나지 않게
+function saLateProcs(p,T){if(!p)return [];const sc=saSched(p);if(!sc.length||CEO_DONE.includes(p.stage))return [];
+  const last={};sc.forEach(x=>{const e=x.end;if(!last[x.proc]||last[x.proc]<e)last[x.proc]=e});let st=null;try{st=pgState(p)}catch(e){}
   if(st&&st.all>=100)return [];return Object.entries(last).filter(([proc,e])=>e<T&&!(st&&st.cur[proc]&&st.cur[proc].pct>=100)).sort((a,b)=>a[1].localeCompare(b[1]))}
 // 내가 볼 수 있는 프로젝트 (퇴근 일지의 '맞춘 현장'과 같은 기준)
 function saVisible(){return (S.projects||[]).filter(p=>p&&p.id&&!p.__masked&&!p.__deleted&&!p.__gone&&!p.trashed&&rowMine("projects",p)&&canSeeRow("projects",p))}
@@ -2061,7 +2062,7 @@ function saGantt(D){const T=D.T,N=SA.weeks*7,DW=SA_DW[SA.weeks],s0=saStart(),s1=
   const body=D.rows.map(r=>{const p=r.p,lanes=[];
     const bars=r.items.filter(x=>x.end>=s0&&x.start<=s1).map(x=>{const a=Math.max(0,saDiff(s0,x.start)),b=Math.min(N-1,saDiff(s0,x.end));let ln=lanes.findIndex(e=>e<a);if(ln<0){ln=lanes.length;lanes.push(b)}else lanes[ln]=b;
       return `<button type="button" class="sa-bar${x.late?" late":""}${x.pct>=100?" done":""}" data-sa="open" data-id="${esc(p.id)}" data-proc="${esc(x.proc)}" title="${esc(saTip(x))}" aria-label="${esc(saTitle(p)+" · "+saTip(x))}" style="left:${a*DW+1}px;width:${(b-a+1)*DW-2}px;top:${8+ln*SA_LANE}px;background:${gjColor(x.proc)}">${x.late?"! ":""}${esc(x.proc)}${x.pct!=null?" "+x.pct+"%":""}</button>`}).join("");
-    return `<div class="sa-row" data-sarow="${esc(p.id)}"><button type="button" class="sa-name" data-sa="open" data-id="${esc(p.id)}"><b>${esc(saTitle(p))}</b><small>${r.nlate?`<span class="sa-latep">늦음 ${r.nlate}</span> `:""}${esc((r.mgrs.join("·")||"담당 없음")+(p.stage?" · "+p.stage:""))}</small></button><div class="sa-track" style="${tw};height:${Math.max(46,16+Math.max(1,lanes.length)*SA_LANE)}px">${now}${bars||`<button type="button" class="sa-out" data-sa="goto" data-d="${r.last<s0?r.last:r.first}">이 기간에 공정 없음 · 공정표 ${esc(saMd(r.first))}~${esc(saMd(r.last))} 보기</button>`}</div></div>`}).join("");
+    return `<div class="sa-row" data-sarow="${esc(p.id)}"><button type="button" class="sa-name" data-sa="open" data-id="${esc(p.id)}"><b>${esc(saTitle(p))}</b><small>${r.nlate?`<span class="sa-latep">늦음 ${r.nlate}</span> `:""}${esc((r.mgrs.join("·")||"담당 없음")+(p.stage?" · "+p.stage:""))}</small></button><div class="sa-track" style="${tw};min-height:${Math.max(46,16+Math.max(1,lanes.length)*SA_LANE)}px">${now}${bars||`<button type="button" class="sa-out" data-sa="goto" data-d="${r.last<s0?r.last:r.first}">이 기간에 공정 없음 · 공정표 ${esc(saMd(r.first))}~${esc(saMd(r.last))} 보기</button>`}</div></div>`}).join("");
   return `<div class="sa-gantt" style="width:${SA_NAME+N*DW}px">${hd}${body}</div>`}
 // ② 한 달 달력: 날짜 칸에 그날 공정이 있는 현장
 const saOn=(D,ds)=>D.rows.map(r=>{const it=r.items.filter(x=>x.start<=ds&&ds<=x.end);return it.length?{r,it}:null}).filter(Boolean);
@@ -2069,7 +2070,7 @@ const saChip=(e,big)=>{const p=e.r.p,procs=[...new Set(e.it.map(x=>x.proc))],lat
 function saMonth(D){const T=D.T,a=SA.anchor||T,ym=a.slice(0,7),first=ym+"-01",s0=saMon(first);let n=42;while(n>28&&saAdd(s0,n-7).slice(0,7)!==ym)n-=7;const cells=[];for(let i=0;i<n;i++)cells.push(saAdd(s0,i));
   return `<div class="sa-month">${"월화수목금토일".split("").map(w=>`<div class="sa-mh">${w}</div>`).join("")}${cells.map(ds=>{const L=saOn(D,ds);return `<div class="sa-cell${ds.slice(0,7)!==ym?" out":""}${ds===T?" td":""}" data-saday="${ds}"><button type="button" class="sa-dn" data-sa="day" data-d="${ds}" aria-label="${esc(saMd(ds))} 공정 ${L.length}곳">${num(ds.slice(8))}</button>${L.slice(0,3).map(e=>saChip(e)).join("")}${L.length>3?`<button type="button" class="sa-more" data-sa="day" data-d="${ds}">+${L.length-3}</button>`:""}</div>`}).join("")}</div>`}
 function saInner(){const D=saRows(),T=D.T,a=SA.anchor||T,wk=SA.view==="week",z=saZ();let rng;
-  if(wk){const s0=saStart(),s1=saAdd(s0,SA.weeks*7-1);rng=num(s0.slice(0,4))+"년 "+num(s0.slice(5,7))+"월 "+num(s0.slice(8))+"일 ~ "+num(s1.slice(5,7))+"월 "+num(s1.slice(8))+"일"}else rng=num(a.slice(0,4))+"년 "+num(a.slice(5,7))+"월";
+  if(wk){const s0=saStart(),s1=saAdd(s0,SA.weeks*7-1);rng=num(s0.slice(0,4))+"년 "+num(s0.slice(5,7))+"월 "+num(s0.slice(8))+"일 ~ "+(s1.slice(0,4)!==s0.slice(0,4)?num(s1.slice(0,4))+"년 ":"")+num(s1.slice(5,7))+"월 "+num(s1.slice(8))+"일"}else rng=num(a.slice(0,4))+"년 "+num(a.slice(5,7))+"월";
   const sel=(k,v,opts,lab)=>`<select data-saf="${k}" aria-label="${lab}">${opts.map(o=>`<option value="${esc(o[0])}"${String(o[0])===String(v)?" selected":""}>${esc(o[1])}</option>`).join("")}</select>`;
   return `<div class="head"><div><h1>현장 일정</h1><p>진행 중인 모든 현장의 공정을 한 화면에 · 날짜는 각 프로젝트 공정표에서 자동으로 가져와요 (여기서는 보기만) · 막대나 현장 이름을 누르면 그 프로젝트가 열려요</p></div></div>
   <div class="sa-tools"><div class="sa-seg" role="group" aria-label="보기"><button type="button" data-sa="view" data-v="week" aria-pressed="${wk}">주간 막대</button><button type="button" data-sa="view" data-v="month" aria-pressed="${!wk}">한 달 달력</button></div>
@@ -2080,7 +2081,7 @@ function saInner(){const D=saRows(),T=D.T,a=SA.anchor||T,wk=SA.view==="week",z=s
    <label class="sa-chk"><input type="checkbox" data-saf="all"${SA.all?" checked":""}> 끝난 현장도 보기</label>
    <span class="sa-zoomer" role="group" aria-label="확대·축소"><button type="button" class="btn" data-sa="zout" aria-label="축소">−</button><button type="button" class="btn" data-sa="zreset" id="saZl" aria-label="배율 (누르면 원래 크기)">${Math.round(z*100)}%</button><button type="button" class="btn" data-sa="zin" aria-label="확대">＋</button></span></div>
   <p class="sa-sum"><b id="saRng">${esc(rng)}</b> · 현장 <b>${D.rows.length}</b>곳${D.late?` · <span class="sa-latetxt">늦은 공정 ${D.late}개</span>`:""}${D.none.length?` · 공정표 없음 ${D.none.length}곳`:""}</p>
-  ${D.rows.length?`<div class="sa-scroll" id="saScroll" data-view="${SA.view}" tabindex="0" aria-label="현장 일정 ${wk?"주간 막대":"한 달 달력"} (가로로 밀어 보세요)"><div class="sa-zoom" id="saZoom" style="zoom:${z}">${wk?saGantt(D):saMonth(D)}</div></div>
+  ${D.rows.length?`<div class="sa-scroll" id="saScroll" data-view="${SA.view}" tabindex="0" aria-label="현장 일정 ${wk?"주간 막대":"한 달 달력"} (가로로 밀어 보세요)"><div class="sa-zoom" id="saZoom" style="zoom:${z};--saz:${z}">${wk?saGantt(D):saMonth(D)}</div></div>
   <p class="hint sa-legend"><span class="sa-lg now"></span>오늘 <span class="sa-lg late"></span>빨간 테두리 = 끝 날짜가 지났는데 100%가 아닌 공정 <span class="sa-lg done"></span>흐린 막대 = 100% 끝난 공정 · 휴대폰은 상자 안에서 옆으로 밀고, 두 손가락이나 − ＋ 로 크기를 바꿔요</p>`
   :`<div class="empty">${SA.mgr||SA.part?"고른 조건에 맞는":"진행 중인"} 현장 가운데 공정표가 들어 있는 곳이 없어요 · 프로젝트를 열어 공정표를 올리면 여기에 자동으로 보여요</div>`}
   ${D.none.length?`<section class="card sa-none"><h2 style="margin:0 0 4px">공정표 없음 <small class="muted">${D.none.length}곳</small></h2><p class="hint" style="margin:0 0 8px">진행 중인데 공정표가 아직 없는 현장이에요 · 눌러서 프로젝트를 열고 공정표(엑셀·PDF·사진)를 올리면 위에 자동으로 그려져요</p><div class="chips">${D.none.map(p=>`<button type="button" class="btn" data-sa="open" data-id="${esc(p.id)}">${esc(saTitle(p))}<small class="muted"> · ${esc((saMgrs(p).join("·")||"담당 없음")+(p.stage?" · "+p.stage:""))}</small></button>`).join("")}</div></section>`:""}
@@ -2092,7 +2093,7 @@ function saAfter(){const sc=document.getElementById("saScroll");if(!sc)return;
   if(SA.jump){SA.jump=false;let x=0;if(SA.view==="week"){const T=saToday(),ti=saDiff(saStart(),T);if(ti>0&&ti<SA.weeks*7)x=Math.max(0,(ti-6)*SA_DW[SA.weeks]*saZ())}else{const c=sc.querySelector(".sa-cell.td");if(c)x=Math.max(0,c.offsetLeft*saZ()-40)}SA.sx=x}
   sc.scrollLeft=SA.sx||0;sc.onscroll=()=>{SA.sx=sc.scrollLeft}}
 function saZoomSet(z,save,cx){z=Math.max(.4,Math.min(2,Math.round(z*100)/100));const z0=saZ(),sc=document.getElementById("saScroll"),el=document.getElementById("saZoom"),lb=document.getElementById("saZl");SA.z=z;
-  if(el)el.style.zoom=String(z);if(lb)lb.textContent=Math.round(z*100)+"%";if(sc&&z0>0){const c=cx==null?sc.clientWidth/2:cx;sc.scrollLeft=Math.max(0,(sc.scrollLeft+c)*z/z0-c);SA.sx=sc.scrollLeft}if(save)saSave();return z}
+  if(el){el.style.zoom=String(z);el.style.setProperty("--saz",String(z))}if(lb)lb.textContent=Math.round(z*100)+"%";if(sc&&z0>0){const c=cx==null?sc.clientWidth/2:cx;sc.scrollLeft=Math.max(0,(sc.scrollLeft+c)*z/z0-c);SA.sx=sc.scrollLeft}if(save)saSave();return z}
 function saOpen(id){if(!(S.projects||[]).some(x=>x.id===id)){toast("그 사이 없어졌거나 옮겨진 프로젝트예요");return}const v=document.getElementById("saVeil");if(v)v.remove();openSheet("projects",id);
   setTimeout(()=>{try{const h=[...document.querySelectorAll("#layer h4")].find(e=>/공정표/.test(e.textContent||""));if(h&&h.scrollIntoView)h.scrollIntoView({block:"start"})}catch(e){}},350)}
 function saDayOpen(ds){const D=saRows(),L=saOn(D,ds),old=document.getElementById("saVeil");if(old)old.remove();const v=document.createElement("div");v.className="veil";v.id="saVeil";const ttl=num(ds.slice(5,7))+"월 "+num(ds.slice(8))+"일 ("+"일월화수목금토"[saDow(ds)]+") 공정";
@@ -2137,7 +2138,7 @@ document.addEventListener("wheel",e=>{if(!e.ctrlKey||!saBox(e))return;e.preventD
 .sa-out{all:unset;position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--sub);text-decoration:underline;cursor:pointer;white-space:nowrap;padding:8px 0}
 .sa-month{display:grid;grid-template-columns:repeat(7,128px);gap:2px;padding:4px;width:max-content}.sa-mh{font-size:12px;color:var(--sub);text-align:center;padding:4px 0}
 .sa-cell{min-height:104px;border:1px solid var(--line);border-radius:8px;padding:4px;min-width:0;overflow:hidden;background:var(--panel)}.sa-cell.out{opacity:.45}.sa-cell.td{outline:2px solid var(--yellow)}
-.sa-dn,.sa-more{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:2px 6px;border-radius:6px;color:var(--ink)}.sa-more{color:var(--navy);text-decoration:underline;font-size:12px}
+.sa-dn,.sa-more{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:2px 6px;border-radius:6px;color:var(--ink)}.sa-more{color:var(--accent);text-decoration:underline;font-size:12px}
 .sa-chip{all:unset;box-sizing:border-box;display:block;width:100%;border:1px solid var(--line);border-left:6px solid #546E7A;background:var(--soft);border-radius:6px;padding:2px 5px;margin:2px 0;font-size:12px;cursor:pointer;color:var(--ink);overflow:hidden}
 .sa-chip b,.sa-chip small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sa-chip small{font-size:11px;color:var(--sub)}.sa-chip.late{border-top-color:#D50000;border-right-color:#D50000;border-bottom-color:#D50000;border-width:2px 2px 2px 6px}
 .sa-chip.big{padding:10px 12px;font-size:15px;min-height:44px}.sa-chip.big b,.sa-chip.big small{white-space:normal}.sa-chip.big small{font-size:13px}
@@ -2145,7 +2146,8 @@ document.addEventListener("wheel",e=>{if(!e.ctrlKey||!saBox(e))return;e.preventD
 .sa-none .btn small{font-weight:400}
 @media (max-width:860px){
   body:not(.navall):not(.pcview) .nav>a[href="#schedall"]{display:flex!important}
-  .sa-tools .btn,.sa-tools select,.sa-seg button,.sa-none .btn,.sa-daysheet .btn{min-height:44px}.sa-chk{min-height:44px}.sa-zoomer{margin-left:0}.sa-zoomer .btn{min-width:48px}}`;document.head.appendChild(st)})();
+  .sa-tools .btn,.sa-tools select,.sa-seg button,.sa-none .btn,.sa-daysheet .btn{min-height:44px}.sa-chk{min-height:44px}.sa-zoomer{margin-left:0}.sa-zoomer .btn{min-width:48px}
+  .sa-row[data-sarow]>.sa-name{min-height:calc(44px / var(--saz,1))}}`;document.head.appendChild(st)})();
 // ===== v0.99-55 C 끝 =====
 // 공정표 → 공용 캘린더 (2026-11-05 지시 · 2026-11-13 3번에서 바꿈): 공정표 파일을 읽어 '공정 | 시작 | 끝' 확인 창 → '캘린더에 등록'을 눌러야 들어감 (추측으로 바로 넣지 않음)
 // 엑셀: 날짜 머리 줄(11/2·2026-11-02·날짜 칸·1~31)과 간트 막대(색칠 칸·■ 같은 표시)를 직접 읽음 / PDF·사진(또는 엑셀을 못 읽으면): 페이지 AI(sample)로 읽어 같은 확인 창
@@ -2368,7 +2370,7 @@ async function spMirror(){if(!me.admin||PV||!spOn()||spMirBusy||!spReady)return;
 // 기록 줄은 seq(쓸 때 그 프로젝트 기록 줄의 가장 큰 seq + 1) 순서가 먼저, 같으면 시각(at) — 기기 시계가 틀리거나 미래 시각으로 쓰인 줄이 나중 확정·취소를 막지 못함
 function spState(pid){const V=[],A=[];for(const k in SPD){const d=SPD[k];if(!d||d.pid!==pid)continue;if(d.k==="ver"&&Number(d.ver)>0)V.push(Object.assign({},d,{ver0:Number(d.ver)}));else if(d.k==="act")A.push(Object.assign({},d))}
   V.sort((a,b)=>a.ver0-b.ver0||String(a.at||"").localeCompare(String(b.at||""))||String(a.id).localeCompare(String(b.id)));let pv=0;V.forEach(v=>{v.ver=Math.max(v.ver0,pv+1);pv=v.ver});
-  A.forEach(a=>{if(a.vid){const v=V.find(x=>x.id===a.vid);if(v)a.ver=v.ver}});
+  A.forEach(a=>{a.ver0=Number(a.ver)||0; /* 쓸 때 적은 번호 (현장소통 표시 파일의 번호와 맞춤용) */ if(a.vid){const v=V.find(x=>x.id===a.vid);if(v)a.ver=v.ver}}); // vid(버전 문서 이름)가 있으면 그 문서의 지금 번호로 읽음 — 확정·확정 취소·고객 확인·현장 전달 모두. vid 없는 옛 줄은 적힌 번호 그대로
   A.sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0)||String(a.at||"").localeCompare(String(b.at||"")));let cur=null;
   A.forEach(a=>{if(!SP_CONF.includes(a.byName))return;const v=V.find(x=>x.ver===Number(a.ver));if(a.act==="확정"&&v)cur={ver:v.ver,by:a.byName,at:a.at,v};else if(a.act==="확정 취소"&&cur&&cur.ver===Number(a.ver))cur=null});
   const last=V[V.length-1]||null,seen=cur?A.filter(a=>a.act==="고객 확인"&&Number(a.ver)===cur.ver&&a.seenAt).sort((a,b)=>String(a.seenAt).localeCompare(String(b.seenAt)))[0]:null;
@@ -2436,7 +2438,7 @@ function spRefresh(){const hb=document.getElementById("spHub");if(hb){const p=(S
 function spSync(){const ed=document.getElementById("spEdit");if(!ed)return;const d=SP_DRAFT[ed.dataset.sppid];if(!d)return;ed.querySelectorAll(".sprow").forEach(row=>{const i=Number(row.dataset.spi),r=d.items[i];if(!r)return;row.querySelectorAll("[data-spf]").forEach(x=>{r[x.dataset.spf]=x.value})});const n=ed.querySelector("[data-spnote]");if(n)d.note=n.value}
 function spEdDraw(pid){spSync();const b=document.getElementById("spBox");if(!b||b.dataset.sppid!==pid)return;const p=(S.projects||[]).find(x=>x.id===pid),e=b.querySelector("#spEd");if(!p||!e)return;const h=spEdHTML(p);e.innerHTML=h;e.__h=h}
 function spDraftFrom(pid,v){const blank=()=>({space:"",item:"",prod:"",vendor:"",note:""});SP_DRAFT[pid]={items:v&&(v.items||[]).length?v.items.map(r=>Object.assign(blank(),r)):[blank(),blank(),blank()],files:v?(v.files||[]).map(spFileRow):[],note:""};spEdDraw(pid)}
-async function spAct(p,act,ver,extra){const st=spState(p.id),v=st.V.find(x=>x.ver===Number(ver)),seq=st.A.reduce((m,a)=>Math.max(m,Number(a.seq)||0),0)+1;const id=newId("sa"),o=Object.assign({k:"act",pid:p.id,pno:p.no||"",act,ver:Number(ver)||0,seq,at:nowISO(),by:me.id,byName:spWho()},extra||{});if(v&&(act==="확정"||act==="확정 취소"))o.vid=v.id;await db.collection(SPP).doc(id).set(o);SPD[id]=Object.assign({id},o);return o}
+async function spAct(p,act,ver,extra){const st=spState(p.id),v=st.V.find(x=>x.ver===Number(ver)),seq=st.A.reduce((m,a)=>Math.max(m,Number(a.seq)||0),0)+1;const id=newId("sa"),o=Object.assign({k:"act",pid:p.id,pno:p.no||"",act,ver:Number(ver)||0,seq,at:nowISO(),by:me.id,byName:spWho()},extra||{});if(!o.vid&&v)o.vid=v.id; /* 고객 확인·현장 전달 줄에도 버전 문서 이름을 적음 (같은 번호 문서가 늦게 도착해 번호가 밀려도 맞는 문서에 붙게) */ await db.collection(SPP).doc(id).set(o);SPD[id]=Object.assign({id},o);return o}
 async function spNotify(p,text){try{const who=spWho(),to=[...new Set([p.mgr].concat((S.sites||[]).filter(s=>s.pno&&s.pno===p.no).map(s=>s.mgr)).filter(Boolean))].filter(n=>n!==who);if(!to.length||!db)return;
   await db.collection("notify").doc(newId("spn")).set({to,kind:"확정본 변경",name:((p.no||"")+" "+(p.title||"")).trim().slice(0,80),work:String(text).slice(0,200),pno:p.no||"",by:me.id,at:nowISO(),readBy:{}})}catch(e){}}
 async function spUpload(pid,list){const p=(S.projects||[]).find(x=>x.id===pid),d=SP_DRAFT[pid];if(!p||!d)return;if(!spCanEdit()){toast("올릴 권한이 없어요 (보기만 할 수 있어요)");return}
@@ -2475,7 +2477,10 @@ async function spUnconfirm(pid,ver){const p=(S.projects||[]).find(x=>x.id===pid)
 async function spSeenCheck(pid,loud){const p=(S.projects||[]).find(x=>x.id===pid);if(!p||!spCanEdit()||!/^P-\d{4}-\d{3}$/.test(p.no||""))return 0;if(!spState(pid).cur){if(loud)toast("확정본이 없어요");return 0}let n=0;
   try{const o=await pdCall("search_files",{query:`title contains '확정본고객확인' and title contains '${p.no}' and trashed = false`,pageSize:30,excludeContentSnippets:true});
     for(const f of (o.files||[])){const m=/^확정본고객확인 (P-\d{4}-\d{3}) v(\d{1,4}) (\d{4}-\d{2}-\d{2})(?: (\d{2})(\d{2}))?/.exec(String((f&&(f.title||f.name))||""));if(!m||m[1]!==p.no)continue;const ver=Number(m[2]),seenAt=m[3]+(m[4]?" "+m[4]+":"+m[5]:"");
-      if(spState(pid).A.some(a=>a.act==="고객 확인"&&Number(a.ver)===ver))continue;await spAct(p,"고객 확인",ver,{seenAt,src:"현장소통",file:String(f.id||"")});n++}
+      const st1=spState(pid);if(st1.A.some(a=>a.act==="고객 확인"&&((!!a.file&&a.file===String(f.id||""))||a.ver0===ver)))continue;
+      // 표시 파일의 번호 = 보낼 때의 번호 → 그 번호로 '현장 전달'한 줄의 문서(vid)에 붙임. 그런 줄이 없으면(옛 줄) 지금 번호의 문서
+      const sent1=st1.A.filter(a=>a.act==="현장 전달"&&!a.cancel&&a.vid&&a.ver0===ver).pop(),ex={seenAt,src:"현장소통",file:String(f.id||"")};if(sent1)ex.vid=sent1.vid;
+      await spAct(p,"고객 확인",ver,ex);n++}
     if(loud)toast(n?"고객 확인 날짜를 읽어 왔어요":spState(pid).seenAt?"이미 읽어 온 그대로예요":"아직 고객 확인 기록이 없어요 (고객이 ‘확인했어요’를 누르면 생겨요)");if(n)spRefresh()}
   catch(e){if(loud)toast("확인 기록을 읽지 못했어요 · claude.ai 구글 드라이브 연결을 확인해 주세요 (현장소통 관리 화면에서도 볼 수 있어요)")}return n}
 // 현장소통으로 보낼 값 (주소 # 뒤 d= 안에만): 확정본 버전·확정한 사람·시각 + 마감재(공간·품목·제품명·색상 — 업체·비고는 고객 화면에 안 보냄) + 드라이브 파일 번호. 확정본이 없고 취소 기록이 있으면 '내리기'
@@ -4138,16 +4143,19 @@ const plOk=()=>canFcost();
 function plMin(){try{const g=goalPub()||{},m=Number(g.margin);if(goalYear()===2027&&g.margin!=null&&g.margin!==""&&isFinite(m)&&m>0)return m}catch(e){}return PL_MIN}
 const plYear=p=>{const d=String(p.cdate||p.start||p.inq||"").slice(0,4);if(/^\d{4}$/.test(d))return d;const m=String(p.no||"").match(/^P-(\d{2})/);return m?"20"+m[1]:""};
 const plRate=(ca,v)=>ca&&v?Math.round((ca-v)/ca*1000)/10:null;
+// 기준 밑 판정은 반올림 전 값으로 (v0.99-58 검토 권고): 참값 27.95% 는 표시가 "28.0%"여도 기준 밑 · 딱 28% 는 아님. 소수 오차가 없게 곱셈으로 견줌 ((계약−원가)×100 < 기준×계약)
+const plLowOf=(ca,v,min)=>!!(ca&&v)&&(ca-v)*100<min*ca;
 function plRow(p){let x=null;try{x=stlData(p)}catch(e){}const c=pcGet(p.id)||{},ca=x?x.ca:num(pcContract(p).amt),est=pcSum(c,"est"),po=x?x.po:pcPostSum(c),post=x?x.post:po;
   const got=x?x.got:0,left=x?x.left:0,eR=plRate(ca,est),aR=plRate(ca,post),key=aR!==null?aR:eR,as=x&&(num(x.m.asc)||num(x.m.asRev))&&x.cost&&x.rate!==null?x.rate:null;
-  return {p,ca,est,po,post,got,left,eR,aR,key,as,low:key!==null&&key<plMin(),year:plYear(p),part:ceoPartOf(p.cat)}}
+  const min=plMin(),eLow=plLowOf(ca,est,min),aLow=plLowOf(ca,post,min),noCa=!ca&&!!(est||post); /* noCa = 계약 금액이 없는데 원가는 있는 줄 ('원가 없음'과 따로 셈) */
+  return {p,ca,est,po,post,got,left,eR,aR,key,as,eLow,aLow,noCa,low:aR!==null?aLow:eR!==null?eLow:false,year:plYear(p),part:ceoPartOf(p.cat)}}
 const plAll=()=>S.projects.filter(p=>PC_OPEN.includes(p.stage)).map(plRow);
 function plList(){let L=plAll();if(PL.year)L=L.filter(r=>r.year===PL.year);if(PL.part)L=L.filter(r=>r.part===PL.part);if(PL.stg==="live")L=L.filter(r=>PL_LIVE.includes(r.p.stage));if(PL.stg==="done")L=L.filter(r=>PL_DONE.includes(r.p.stage));
   const k=PL.sort,d=PL.dir,val=r=>k==="m"?r.key:k==="name"?String(r.p.no||"")+" "+String(r.p.title||""):k==="stage"?PC_OPEN.indexOf(r.p.stage):r[k];
   return L.sort((a,b)=>{const x=val(a),y=val(b),nx=x===null||x===undefined,ny=y===null||y===undefined;if(nx||ny)return nx&&ny?String(a.p.no||"").localeCompare(String(b.p.no||"")):nx?1:-1; /* 값이 없는 줄(원가 없음)은 늘 맨 아래 */
     const c=typeof x==="string"?x.localeCompare(String(y)):x-y;return c?c*d:String(a.p.no||"").localeCompare(String(b.p.no||""))})}
-function plSum(L){const s={n:L.length,ca:0,est:0,post:0,got:0,left:0,low:0,none:0,eCa:0,aCa:0};L.forEach(r=>{s.ca+=r.ca;s.est+=r.est;s.post+=r.post;s.got+=r.got;s.left+=r.left;if(r.low)s.low++;if(r.key===null)s.none++;if(r.eR!==null)s.eCa+=r.ca;if(r.aR!==null)s.aCa+=r.ca});
-  const eEst=L.filter(r=>r.eR!==null).reduce((t,r)=>t+r.est,0),aPost=L.filter(r=>r.aR!==null).reduce((t,r)=>t+r.post,0);s.eAvg=plRate(s.eCa,eEst);s.aAvg=plRate(s.aCa,aPost);return s}
+function plSum(L){const s={n:L.length,ca:0,est:0,post:0,got:0,left:0,low:0,none:0,noca:0,eCa:0,aCa:0};L.forEach(r=>{s.ca+=r.ca;s.est+=r.est;s.post+=r.post;s.got+=r.got;s.left+=r.left;if(r.low)s.low++;if(r.noCa)s.noca++;else if(r.key===null)s.none++;if(r.eR!==null)s.eCa+=r.ca;if(r.aR!==null)s.aCa+=r.ca});
+  const eEst=L.filter(r=>r.eR!==null).reduce((t,r)=>t+r.est,0),aPost=L.filter(r=>r.aR!==null).reduce((t,r)=>t+r.post,0);s.eAvg=plRate(s.eCa,eEst);s.aAvg=plRate(s.aCa,aPost);const min=plMin();s.eLow=plLowOf(s.eCa,eEst,min);s.aLow=plLowOf(s.aCa,aPost,min);return s}
 const plPct=v=>v===null||v===undefined?"":v.toFixed(1)+"%";
 function plCss(){if(document.getElementById("plCss"))return;const st=document.createElement("style");st.id="plCss";st.textContent=`
 .pl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
@@ -4164,30 +4172,32 @@ function plCss(){if(document.getElementById("plCss"))return;const st=document.cr
 .pl-t tbody tr.pl-low td,.pl-t tbody tr.pl-low td:first-child,.pl-t tbody tr.pl-low:hover td{background:var(--bad-bg)}.pl-t tbody tr.pl-low td:first-child{box-shadow:inset 4px 0 0 var(--bad),1px 0 0 var(--line)}
 .pl-t .pl-red{color:var(--bad);font-weight:700}.pl-t .pl-name{all:unset;cursor:pointer;font-weight:700;color:var(--accent);display:block}.pl-t .pl-name:focus-visible{outline:2px solid #FFC000;outline-offset:2px}
 .pl-t tfoot td{font-weight:700;background:var(--tint)}.pl-t tfoot td:first-child{background:var(--tint)}
-@media (max-width:860px){.pl-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.pl-card strong{font-size:18px}.pl-t{min-width:820px}.pl-t th:first-child,.pl-t td:first-child{min-width:120px;max-width:140px}}`;document.head.appendChild(st)}
+@media (max-width:860px){.pl-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.pl-card strong{font-size:18px}.pl-t{min-width:820px}.pl-t th:first-child,.pl-t td:first-child{min-width:120px;max-width:140px}
+  .pl-f select,.pl-f .btn,[data-plprint]{min-height:44px}.pl-f label{min-height:44px}}`;document.head.appendChild(st)}
 const plNavHTML=r=>plOk()?`<a href="#pl" ${r==="pl"?'aria-current="page"':""}><span>프로젝트 손익</span></a>`:"";
-function plRateCell(v,min,extra){if(v===null)return `<td class="num"><span class="muted">—</span>${extra||""}</td>`;const low=v<min;return `<td class="num${low?" pl-red":""}">${plPct(v)}${low?'<br><span class="pill bad">기준 밑</span>':""}${extra||""}</td>`}
+function plRateCell(v,low,extra){if(v===null)return `<td class="num"><span class="muted">—</span>${extra||""}</td>`;return `<td class="num${low?" pl-red":""}">${plPct(v)}${low?'<br><span class="pill bad">기준 밑</span>':""}${extra||""}</td>`}
 function renderPl(){if(!plOk())return `<div class="empty">대표·채진아 차장만 보는 메뉴예요</div>`;plCss();const min=plMin(),all=plAll(),L=plList(),s=plSum(L);
   const years=[...new Set(all.map(r=>r.year).filter(Boolean))].sort().reverse();if(PL.year&&!years.includes(PL.year))years.unshift(PL.year);
   const opt=(v,l,cur)=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`;
   const th=(k,l,num)=>`<th${num?' class="num"':""} aria-sort="${PL.sort===k?(PL.dir>0?"ascending":"descending"):"none"}"><button type="button" data-plsort="${k}" title="눌러서 정렬">${l}${PL.sort===k?(PL.dir>0?" ▲":" ▼"):""}</button></th>`;
   const card=(t,v,sub,cls)=>`<div class="pl-card ${cls||""}"><span>${t}</span><strong>${v}</strong><small>${sub||""}</small></div>`;
-  const rows=L.map(r=>{const p=r.p,none=r.key===null;return `<tr class="${r.low?"pl-low":""}" data-plrow="${esc(p.id)}"><td><button type="button" class="pl-name" data-plrow="${esc(p.id)}" aria-label="${esc((p.no||"")+" "+(p.title||""))} 원가·정산 열기">${esc(p.no||"")}</button><small>${esc(p.title||"")}${p.custName?" · "+esc(p.custName):""}</small>${r.low?'<br><span class="pill bad">기준 밑</span>':none?'<br><span class="pill">원가 없음</span>':""}</td>
+  const rows=L.map(r=>{const p=r.p,none=r.key===null;return `<tr class="${r.low?"pl-low":""}" data-plrow="${esc(p.id)}"><td><button type="button" class="pl-name" data-plrow="${esc(p.id)}" aria-label="${esc((p.no||"")+" "+(p.title||""))} 원가·정산 열기">${esc(p.no||"")}</button><small>${esc(p.title||"")}${p.custName?" · "+esc(p.custName):""}</small>${r.low?'<br><span class="pill bad">기준 밑</span>':r.noCa?'<br><span class="pill warn">계약 금액 없음</span>':none?'<br><span class="pill">원가 없음</span>':""}</td>
     <td>${esc(p.stage||"")}<br><small class="muted">${esc(p.cat||"구분 없음")}${r.year?" · "+esc(r.year):""}</small></td><td class="num">${r.ca?won(r.ca):'<span class="muted">없음</span>'}</td><td class="num">${cwG(r.est)}</td>
     <td class="num">${cwG(r.post)}${r.post&&!r.po?'<br><small class="muted">결재 기준</small>':""}</td><td class="num">${r.got?won(r.got):"0원"}</td><td class="num">${r.ca?(r.left?won(r.left):"0원"):"—"}</td>
-    ${plRateCell(r.eR,min)}${plRateCell(r.aR,min,r.as!==null&&r.as!==r.aR?`<br><small class="muted">A/S 넣으면 ${plPct(r.as)}</small>`:"")}</tr>`}).join("");
+    ${plRateCell(r.eR,r.eLow)}${plRateCell(r.aR,r.aLow,r.as!==null&&r.as!==r.aR?`<br><small class="muted">A/S 넣으면 ${plPct(r.as)}</small>`:"")}</tr>`}).join("");
   return `<div class="head"><div><h1>프로젝트 손익</h1><p>대표·채진아 차장만 · 계약한 프로젝트의 계약 금액·원가·받은 돈·마진율 한 장 · 기준 ${min}% 밑이면 빨간 줄과 ‘기준 밑’ 표시</p></div><div class="tools"><button type="button" class="btn" data-plprint="1">출력·PDF</button></div></div>
-  <div class="pl-cards">${card("프로젝트 수",s.n+"건",s.none?"원가 없음 "+s.none+"건":"모두 원가 있음")}${card("계약 합계",s.ca?won(s.ca):"—","받은 돈 "+(s.got?won(s.got):"0원")+" · 남은 돈 "+(s.left?won(s.left):"0원"))}${card("예상 마진율 평균",s.eAvg===null?"—":plPct(s.eAvg),"실행 원가가 있는 프로젝트 · 계약 금액으로 무게를 둔 평균",s.eAvg!==null&&s.eAvg<min?"low":"")}${card("실제 마진율 평균",s.aAvg===null?"—":plPct(s.aAvg),"사후 원가가 있는 프로젝트 · 계약 금액으로 무게를 둔 평균",s.aAvg!==null&&s.aAvg<min?"low":"")}${card("기준 "+min+"% 밑",s.low+"건",s.low?"빨간 줄 · ‘기준 밑’ 표시":"기준 밑 프로젝트 없음",s.low?"low":"")}</div>
+  <div class="pl-cards">${card("프로젝트 수",s.n+"건",[s.none?"원가 없음 "+s.none+"건":"",s.noca?"계약 금액 없음 "+s.noca+"건":""].filter(Boolean).join(" · ")||"모두 원가 있음")}${card("계약 합계",s.ca?won(s.ca):"—","받은 돈 "+(s.got?won(s.got):"0원")+" · 남은 돈 "+(s.left?won(s.left):"0원"))}${card("예상 마진율 평균",s.eAvg===null?"—":plPct(s.eAvg),"실행 원가가 있는 프로젝트 · 계약 금액으로 무게를 둔 평균",s.eLow?"low":"")}${card("실제 마진율 평균",s.aAvg===null?"—":plPct(s.aAvg),"사후 원가가 있는 프로젝트 · 계약 금액으로 무게를 둔 평균",s.aLow?"low":"")}${card("기준 "+min+"% 밑",s.low+"건",s.low?"빨간 줄 · ‘기준 밑’ 표시":"기준 밑 프로젝트 없음",s.low?"low":"")}</div>
   <section class="card${CPG?"":" cmask"}"><div class="pl-f"><label>연도 <select data-plf="year" aria-label="연도">${opt("","전체",PL.year)}${years.map(y=>opt(y,y+"년",PL.year)).join("")}</select></label><label>파트 <select data-plf="part" aria-label="파트">${opt("","전체",PL.part)}${opt("res","주거",PL.part)}${opt("gov","관공서",PL.part)}${opt("etc","그 밖·구분 없음",PL.part)}</select></label><label>단계 <select data-plf="stg" aria-label="단계">${opt("all","전체",PL.stg)}${opt("live","진행 중 (계약·시공)",PL.stg)}${opt("done","준공 이후",PL.stg)}</select></label>${PL.sort!=="m"||PL.dir<0?'<button type="button" class="btn sm" data-plsort="reset">마진율 낮은 순으로</button>':'<span class="hint">마진율 낮은 순 (실제가 있으면 실제, 없으면 예상)</span>'}${costTglHTML(1)}</div>
+  ${!me.admin||PV?`<p class="hint" id="plSync">이 화면의 숫자는 대표 화면이 맞춰 둔 사본이에요 · 대표 화면이 마지막으로 맞춘 시각 <b>${(()=>{const at=[SYNC_AT,WORK_AT].filter(Boolean).sort().pop()||"";return at?esc(kstHM(at)):"아직 없음"})()}</b> · 그 뒤에 대표가 고친 금액은 대표 화면이 열려 있을 때 반영돼요</p>`:""}
   <p class="hint">금액은 모두 부가세 포함 (원가 관리·현장 정산 요약과 같은 기준) · 마진율 = (계약 금액 − 원가) ÷ 계약 금액 · 실행 원가 = 원가 관리 ① · 사후 원가 = 원가 관리 ② (비면 전자결재 공사 원가) · 받은 돈 = 수금 일정에서 입금일이 있는 줄 · 연도 = 계약일(없으면 착공일·문의일) · 줄을 누르면 그 프로젝트의 원가·정산 칸이 열려요</p>
   <div class="tablebox pl-box" tabindex="0" role="region" aria-label="프로젝트 손익 표 (옆으로 밀어서 봐요)"><table class="pl-t"><thead><tr>${th("name","프로젝트")}${th("stage","단계")}${th("ca","계약 금액",1)}${th("est","실행 원가 (예상)",1)}${th("post","사후 원가 (실제)",1)}${th("got","받은 돈",1)}${th("left","남은 돈",1)}${th("eR","예상 마진율",1)}${th("aR","실제 마진율",1)}</tr></thead>
   <tbody>${rows||'<tr><td colspan="9" class="muted" style="cursor:default">조건에 맞는 프로젝트가 없어요 (계약 단계부터 나와요)</td></tr>'}</tbody>
   ${L.length?`<tfoot><tr><td>합계 ${s.n}건</td><td></td><td class="num">${s.ca?won(s.ca):"—"}</td><td class="num">${cwG(s.est)}</td><td class="num">${cwG(s.post)}</td><td class="num">${s.got?won(s.got):"0원"}</td><td class="num">${s.left?won(s.left):"0원"}</td><td class="num">${s.eAvg===null?"—":plPct(s.eAvg)}</td><td class="num">${s.aAvg===null?"—":plPct(s.aAvg)}</td></tr></tfoot>`:""}</table></div></section><div class="foot">ⓒ HOME FURNISHING CO. all rights reserved.</div>`}
-function plPrint(){if(!plOk())return;const min=plMin(),L=plList(),s=plSum(L),W=v=>v?num(v).toLocaleString("ko-KR"):"—",R=v=>v===null?"—":plPct(v)+(v<min?" (기준 밑)":"");
+function plPrint(){if(!plOk())return;const min=plMin(),L=plList(),s=plSum(L),W=v=>v?num(v).toLocaleString("ko-KR"):"—",R=(v,low)=>v===null?"—":plPct(v)+(low?" (기준 밑)":"");
   const flt=[PL.year?PL.year+"년":"연도 전체",PL.part?ceoPartName(PL.part):"파트 전체",PL.stg==="live"?"진행 중":PL.stg==="done"?"준공 이후":"단계 전체"].join(" · ");
   const css="body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#111;font-size:9.5pt}h1{font-size:16pt;color:#203864;margin:0 0 3px}p{margin:0 0 8px;color:#555;font-size:9pt}table{width:100%;border-collapse:collapse}th{background:#1F4E79;color:#fff;border:1px solid #1F4E79;padding:5px 6px;font-size:9pt}td{border:1px solid #9aa9bd;padding:5px 6px;vertical-align:top}td.n{text-align:right;white-space:nowrap}tr.low td{background:#fde8e8}td.red{color:#C00000;font-weight:700}tfoot td{background:#D1E3F3;font-weight:700}.sum{margin:0 0 8px;color:#111}.ft{margin-top:12px;font-size:8pt;color:#777;text-align:center}";
-  const body=`<h1>프로젝트 손익</h1><p>${esc(flt)} · ${s.n}건 · 기준 마진율 ${min}% · 출력 ${esc(todayStr())} · 금액은 부가세 포함(원) · 마진율 = (계약 금액 − 원가) ÷ 계약 금액</p><p class="sum">계약 합계 ${W(s.ca)} · 받은 돈 ${W(s.got)} · 남은 돈 ${W(s.left)} · 예상 마진율 평균 ${s.eAvg===null?"—":plPct(s.eAvg)} · 실제 마진율 평균 ${s.aAvg===null?"—":plPct(s.aAvg)} · 기준 밑 ${s.low}건</p>
-  <table><thead><tr><th>프로젝트</th><th>단계</th><th>계약 금액</th><th>실행 원가 (예상)</th><th>사후 원가 (실제)</th><th>받은 돈</th><th>남은 돈</th><th>예상 마진율</th><th>실제 마진율</th></tr></thead><tbody>${L.map(r=>`<tr class="${r.low?"low":""}"><td>${esc(r.p.no||"")}<br>${esc(r.p.title||"")}${r.low?" [기준 밑]":r.key===null?" [원가 없음]":""}</td><td>${esc(r.p.stage||"")}<br>${esc(r.p.cat||"")}</td><td class="n">${W(r.ca)}</td><td class="n">${W(r.est)}</td><td class="n">${W(r.post)}${r.post&&!r.po?"<br>결재 기준":""}</td><td class="n">${W(r.got)}</td><td class="n">${r.ca?(r.left?W(r.left):"0"):"—"}</td><td class="n${r.eR!==null&&r.eR<min?" red":""}">${R(r.eR)}</td><td class="n${r.aR!==null&&r.aR<min?" red":""}">${R(r.aR)}</td></tr>`).join("")||'<tr><td colspan="9">프로젝트가 없어요</td></tr>'}</tbody>
+  const body=`<h1>프로젝트 손익</h1><p>${esc(flt)} · ${s.n}건 · 기준 마진율 ${min}% · 출력 ${esc(todayStr())} · 금액은 부가세 포함(원) · 마진율 = (계약 금액 − 원가) ÷ 계약 금액</p><p class="sum">계약 합계 ${W(s.ca)} · 받은 돈 ${W(s.got)} · 남은 돈 ${W(s.left)} · 예상 마진율 평균 ${s.eAvg===null?"—":plPct(s.eAvg)} · 실제 마진율 평균 ${s.aAvg===null?"—":plPct(s.aAvg)} · 기준 밑 ${s.low}건${s.none?" · 원가 없음 "+s.none+"건":""}${s.noca?" · 계약 금액 없음 "+s.noca+"건":""}</p>
+  <table><thead><tr><th>프로젝트</th><th>단계</th><th>계약 금액</th><th>실행 원가 (예상)</th><th>사후 원가 (실제)</th><th>받은 돈</th><th>남은 돈</th><th>예상 마진율</th><th>실제 마진율</th></tr></thead><tbody>${L.map(r=>`<tr class="${r.low?"low":""}"><td>${esc(r.p.no||"")}<br>${esc(r.p.title||"")}${r.low?" [기준 밑]":r.noCa?" [계약 금액 없음]":r.key===null?" [원가 없음]":""}</td><td>${esc(r.p.stage||"")}<br>${esc(r.p.cat||"")}</td><td class="n">${W(r.ca)}</td><td class="n">${W(r.est)}</td><td class="n">${W(r.post)}${r.post&&!r.po?"<br>결재 기준":""}</td><td class="n">${W(r.got)}</td><td class="n">${r.ca?(r.left?W(r.left):"0"):"—"}</td><td class="n${r.eLow?" red":""}">${R(r.eR,r.eLow)}</td><td class="n${r.aLow?" red":""}">${R(r.aR,r.aLow)}</td></tr>`).join("")||'<tr><td colspan="9">프로젝트가 없어요</td></tr>'}</tbody>
   <tfoot><tr><td>합계 ${s.n}건</td><td></td><td class="n">${W(s.ca)}</td><td class="n">${W(s.est)}</td><td class="n">${W(s.post)}</td><td class="n">${W(s.got)}</td><td class="n">${W(s.left)}</td><td class="n">${s.eAvg===null?"—":plPct(s.eAvg)}</td><td class="n">${s.aAvg===null?"—":plPct(s.aAvg)}</td></tr></tfoot></table><div class="ft">ⓒ HOME FURNISHING CO. all rights reserved.</div>`;
   try{knock("열람",{what:"프로젝트 손익 출력",target:flt})}catch(e){}
   printHTML(body,css,"프로젝트 손익 "+todayStr(),()=>toast("이 화면에서는 인쇄 창이 막혀 있어요 · 컴퓨터 크롬에서 다시 눌러 주세요"),"A4 landscape;margin:10mm")}
@@ -7434,21 +7444,25 @@ function vlTickStop(){if(vlTick){clearInterval(vlTick);vlTick=null}}
 function vlTickFn(){if(!VL||VL.state!=="listening"){vlTickStop();return}VL.left=Math.max(0,VL.left-1);if(VL.left<=0){vlTickStop();VL.auto=true;try{vlDict.stop().catch(()=>{})}catch(e){}}vlLive()}
 function vlDictOff(code){vlDenied=true;if(!VL)return;VL.dictOk=false;VL.state="idle";VL.msg=code==="unavailable"?"이 계정에서는 말하기 버튼을 쓸 수 없어요 · 글로 적어 주세요.":"마이크를 쓰지 않기로 했어요 · 글로 적어 주세요 (다시 묻지 않아요).";if(VL.step==="say"){const ta=document.getElementById("vlText");if(ta)VL.text=ta.value;vlDraw()}}
 function vlBind(){const d=vlDict;if(!d||d.__vl)return;try{d.__vl=1}catch(e){}
-  try{d.onPartial(e=>{if(TLV.on){tlDictEv("partial",e);return}if(!VL)return;VL.partial=(e&&e.text)||"";vlLive()});
-    d.onFinal(e=>{if(TLV.on){tlDictEv("final",e);return}if(!VL||VL.step!=="say")return;let t=(e&&e.text)||"";if(!t)return;const ta=document.getElementById("vlText"),cur=ta?ta.value:VL.text;if(!cur.trim())t=t.replace(/^\s+/,"");VL.text=(cur.trim()?cur:"")+t;VL.how.v=1;VL.partial="";if(ta){ta.value=VL.text;ta.scrollTop=ta.scrollHeight}vlLive()});
-    d.onState(e=>{if(TLV.on){tlDictEv("state",e);return}if(!VL)return;const st=(e&&e.state)||"idle";VL.state=st;if(st==="listening"&&!vlTick){VL.left=VL_SEC;VL.auto=false;VL.msg="";vlTick=setInterval(vlTickFn,1000)}
+  try{d.onPartial(e=>{if(TLV.on&&!tlVGone()){tlDictEv("partial",e);return}if(TLV.drop)return;if(!VL)return;VL.partial=(e&&e.text)||"";vlLive()});
+    d.onFinal(e=>{if(TLV.on&&!tlVGone()){tlDictEv("final",e);return}if(TLV.drop)return;if(!VL||VL.step!=="say")return;let t=(e&&e.text)||"";if(!t)return;const ta=document.getElementById("vlText"),cur=ta?ta.value:VL.text;if(!cur.trim())t=t.replace(/^\s+/,"");VL.text=(cur.trim()?cur:"")+t;VL.how.v=1;VL.partial="";if(ta){ta.value=VL.text;ta.scrollTop=ta.scrollHeight}vlLive()});
+    d.onState(e=>{if(TLV.on&&!tlVGone()){tlDictEv("state",e);return}if(TLV.drop){if(((e&&e.state)||"idle")==="idle")tlDropEnd();return}if(!VL)return;const st=(e&&e.state)||"idle";VL.state=st;if(st==="idle")VL.micOn=false;if(st==="listening"&&!vlTick){VL.left=VL_SEC;VL.auto=false;VL.msg="";vlTick=setInterval(vlTickFn,1000)}
       if(st==="idle"){vlTickStop();VL.partial="";const r=e&&e.reason;if(r==="not_granted"||r==="unavailable"){vlDictOff(r);return}
         VL.msg=VL.auto?"1분이 됐어요 · 더 말하려면 ‘더 말하기’를 눌러 주세요.":r==="hidden"?"화면이 가려져 멈췄어요 · 다시 눌러 주세요.":r==="rate_limited"?"잠시 뒤에 다시 눌러 주세요.":r==="upstream_error"?"받아쓰기가 끊겼어요 · 다시 누르거나 글로 적어 주세요.":VL.msg;VL.auto=false}
       vlLive()})}catch(e){}}
-async function vlOpen(){if(mode!=="shared"||!db||!me.id){toast("퇴근 일지는 claude.ai 인트라넷에서만 써요 (연습 모드에서는 저장되지 않아요)");return}if(VL)return;
+async function vlOpen(){if(mode!=="shared"||!db||!me.id){toast("퇴근 일지는 claude.ai 인트라넷에서만 써요 (연습 모드에서는 저장되지 않아요)");return}if(VL)return;try{tlVOff()}catch(e){} /* 타임라인이 듣는 중이면 멈춤 (말한 글이 가려진 타임라인 칸으로 가지 않게) */
   VL={step:"say",text:"",how:{},state:"idle",left:VL_SEC,partial:"",dictOk:vlDict===undefined?null:(!!vlDict&&!vlDenied),busy:false,msg:"",f:null,ai:false,draft:null,todayN:0};vlDraw();
   if(vlDict===undefined){let d=null;try{d=await window.claude.use("dictation")}catch(e){d=null}vlDict=d||null;if(vlDict)vlBind();if(VL&&VL.step==="say"){const ta=document.getElementById("vlText");if(ta)VL.text=ta.value;VL.dictOk=!!vlDict&&!vlDenied;vlDraw()}}
   if(!PV)try{const g=await db.doc("acct/"+me.id+"/vlog/"+todayStr()).get();const n=g&&g.exists?vlEnts(g.data()).length:0;if(VL&&n){VL.todayN=n;if(VL.step==="say"&&VL.state==="idle"){const ta=document.getElementById("vlText");if(ta)VL.text=ta.value;const foc=document.activeElement===ta;vlDraw();if(foc){const t2=document.getElementById("vlText");t2&&t2.focus()}}}}catch(e){}}
 function vlClose(){if(!VL||(VL.busy&&VL.step!=="wait"))return;try{if(VL.ctl)VL.ctl.abort()}catch(e){}vlTickStop();try{if(vlDict&&VL.state!=="idle")vlDict.stop().catch(()=>{})}catch(e){}VL=null;vlDraw()}
 function vlMicTap(){if(!VL||VL.step!=="say"||!vlDict||vlDenied)return;if(VL.state==="finishing")return;
+  try{tlVOff()}catch(e){} // 타임라인 받아쓰기가 남아 있으면 끄고 퇴근 일지가 받음
+  if(TLV.stopP){const my=VL;VL.state="starting";VL.msg="";vlLive();TLV.stopP.then(()=>{if(VL!==my||VL.step!=="say")return;VL.state="idle";vlMicGo()});return} // 타임라인 쪽이 아직 마무리 중이면 끝난 바로 뒤에 시작
   if(VL.state==="listening"||VL.state==="starting"){try{vlDict.stop().catch(()=>{})}catch(e){}return}
-  VL.msg="";VL.auto=false;let pr=null;try{pr=vlDict.start({language:"ko-KR"})}catch(e){pr=Promise.reject({code:"upstream_error"})} // 누른 그 자리에서 바로 시작 (앞에 기다리는 것 없음)
-  Promise.resolve(pr).catch(er=>{const c=er&&er.code;if(c==="not_granted"||c==="unavailable"){vlDictOff(c);return}if(!VL||c==="stopped"||c==="dismissed")return;VL.msg=c==="rate_limited"?"잠시 뒤에 다시 눌러 주세요.":"받아쓰기를 시작하지 못했어요 · 다시 누르거나 글로 적어 주세요.";vlLive()})}
+  vlMicGo()}
+function vlMicGo(){if(!VL||VL.step!=="say"||!vlDict||vlDenied)return;
+  VL.msg="";VL.auto=false;VL.micOn=true;let pr=null;try{pr=vlDict.start({language:"ko-KR"})}catch(e){pr=Promise.reject({code:"upstream_error"})} // 누른 그 자리에서 바로 시작 (앞에 기다리는 것 없음)
+  Promise.resolve(pr).catch(er=>{if(VL)VL.micOn=false;const c=er&&er.code;if(c==="not_granted"||c==="unavailable"){vlDictOff(c);return}if(!VL||c==="stopped"||c==="dismissed")return;VL.msg=c==="rate_limited"?"잠시 뒤에 다시 눌러 주세요.":"받아쓰기를 시작하지 못했어요 · 다시 누르거나 글로 적어 주세요.";vlLive()})}
 function vlManual(code){VL.ai=false;VL.draft=null;VL.f={done:VL.text.trim(),sites:[],next:"",issue:""};VL.step="edit";
   VL.msg=(code==="none"?"이 화면에서는 자동 정리를 쓸 수 없어요.":code==="not_granted"?"자동 정리를 쓰지 않기로 했어요.":code==="rate_limited"?"지금은 자동 정리를 쓸 수 없어요 (사용량 한도).":"자동 정리를 하지 못했어요.")+" 말한 글을 ‘한 일’ 칸에 그대로 넣었어요 · 네 칸으로 나눠 적은 뒤 ‘저장’을 눌러 주세요."}
 async function vlOrganize(){if(!VL||VL.busy||VL.step!=="say")return;if(vlDict&&VL.state!=="idle"){try{await vlDict.stop()}catch(e){}}if(!VL||VL.step!=="say")return;
@@ -7813,8 +7827,8 @@ function navName(e,prev){const r0=e.id?(S[e.col]||[]).find(x=>x.id===e.id):null,
 //   전자결재(approvals — 사후 원가와 같은 연결 apx + apPjOf, 볼 수 있는 결재만 canSeeRow) · 마감재·도면 확정본(v11SpecEvents)
 // 새로 저장하는 것은 한 줄 메모·결정뿐: 프로젝트 줄 plog 에 {id,at,type:'메모'|'결정',text,by,name} 한 줄 덧붙이기 (pjLogAdd · 지우기·고치기 없음 · 낡은 창 저장은 keepLogs 가 지킴)
 // 결재·사진·확정본·일지는 읽기만 (이중 저장 없음). 계약 금액·수금·성과금 같은 돈 칸은 넣지 않음 — 지급 결재 줄만 '제목 · 금액 · 상태' (그 결재를 볼 수 있는 사람에게만 줄이 나옴)
-const TL_KINDS=[["memo","메모"],["dec","결정"],["photo","사진"],["ap","결재"],["spec","확정본"],["log","일지"]],TL_LAB=Object.fromEntries(TL_KINDS),TL_PAGE=30,TL_ST={};
-let tlBusy=false,TLV={on:false,state:"idle",tm:null},tlDictTry=false;
+const TL_KINDS=[["memo","메모"],["dec","결정"],["photo","사진"],["ap","결재"],["quote","견적"],["spec","확정본"],["log","일지"]],TL_LAB=Object.fromEntries(TL_KINDS),TL_PAGE=30,TL_ST={};
+let tlBusy=false,TLV={on:false,state:"idle",tm:null,inp:null,iv:null,drop:false,dropTm:null,stopP:null,gen:0},tlDictTry=false;
 const tlSt=pid=>TL_ST[pid]||(TL_ST[pid]={kind:"memo",f:"all",n:TL_PAGE});
 const tlHasTime=t=>/^\d{4}-\d{2}-\d{2}T/.test(String(t||""));
 const tlDay=t=>tlHasTime(t)?kday(t):String(t||"").slice(0,10);
@@ -7838,27 +7852,34 @@ function tlEvents(p){const E=[];if(!p||!p.id)return E;const add=e=>{if(!e||!e.t)
   (S.sites||[]).filter(s=>s&&p.no&&s.pno===p.no).forEach(s=>(Array.isArray(s.logs)?s.logs:[]).forEach(l=>{if(!l||!l.d||!(l.text||l.proc))return;add({t:String(l.d),kind:"log",text:"현장 일지 · "+(l.proc?l.proc+(l.text?" · ":""):"")+String(l.text||""),who:""})}));
   (Array.isArray(p.progLog)?p.progLog:[]).forEach(e=>{if(e&&typeof e==="object"&&e.kind==="퇴근 일지"&&typeof e.text==="string"&&e.text)add({t:e.at||e.d,kind:"log",text:"퇴근 일지 · "+e.text,who:e.byName||""})});
   tlPhotos(p).forEach(add);tlAps(p).forEach(add);
+  // 옛 '프로젝트 기록 (시간순)'에 자동으로 나오던 줄 (자료는 읽기만): 업무 보고에 붙은 사진 · 견적 차수. 내 화면에 내용이 와 있는 줄만 (가려진 줄·지운 줄 제외)
+  const tlLive=r=>!!r&&!r.__masked&&!r.__deleted&&!r.__gone&&!r.trashed;
+  if(p.no){(S.reports||[]).forEach(r=>{if(!tlLive(r)||r.ppno!==p.no||!r.d||!canSeeRow("reports",r))return;const n=(Array.isArray(r.files)?r.files:[]).length;if(n)add({t:String(r.d),kind:"photo",text:"업무 보고 사진 "+n+"장",who:String(r.who||""),n,rep:1})});
+    // 견적은 금액 없이 '견적 N차 작성' 한 줄 (금액·상태는 견적 카드에서) — N 은 이 프로젝트 견적을 만든 순서
+    (S.quotes||[]).filter(q=>q&&q.id&&q.pno===p.no&&!q.__deleted&&!q.__gone&&!q.trashed).sort((a,b)=>String(a.createdAt||a.d||"").localeCompare(String(b.createdAt||b.d||""))).forEach((q,i)=>{if(q.__masked||!canSeeRow("quotes",q))return;
+      add({t:q.createdAt||q.d,kind:"quote",q:q.id,text:"견적 "+(i+1)+"차 작성",who:q.createdBy?(((S.staff||[]).find(z=>z&&z.uid===q.createdBy)||{}).name||who(q.createdBy)||""):""})})}
   try{(window.v11SpecEvents(p.id)||[]).forEach(e=>{if(e&&e.t)add({t:e.t,kind:"spec",text:String(e.text||""),who:e.who||""})})}catch(e){}
   return E.sort((a,b)=>b.d.localeCompare(a.d)||(tlHasTime(b.t)?b.t:"").localeCompare(tlHasTime(a.t)?a.t:""))}
 const tlDayLab=d=>{const w=new Date(d+"T00:00:00Z").getUTCDay();return d.slice(0,4)+"."+d.slice(5,7)+"."+d.slice(8,10)+" ("+"일월화수목금토"[w]+")"+(d===tlToday()?" · 오늘":"")};
 function tlRowHTML(e){const lab=TL_LAB[e.kind]||"기록",meta=[tlHasTime(e.t)?khm(e.t):"",e.who].filter(Boolean).join(" · ");
   const inner=`<span class="pill tlk${e.kind==="dec"?" warn":e.kind==="ap"?" info":e.kind==="spec"?" ok":""}">${esc(lab)}</span><span class="tltx">${esc(e.text)}</span>${meta?`<small class="tlwho">${esc(meta)}</small>`:""}`;
   if(e.kind==="ap"&&e.ap)return `<button type="button" class="tlrow k-ap" data-open="approvals" data-id="${esc(e.ap)}" data-tlk="ap">${inner}</button>`;
+  if(e.kind==="quote"&&e.q)return `<button type="button" class="tlrow k-quote" data-open="quotes" data-id="${esc(e.q)}" data-tlk="quote">${inner}</button>`;
   return `<div class="tlrow k-${esc(e.kind)}" data-tlk="${esc(e.kind)}">${inner}</div>`}
 function tlDynHTML(p){const st=tlSt(p.id),E=tlEvents(p),cnt={};E.forEach(e=>{cnt[e.kind]=(cnt[e.kind]||0)+1});const L=st.f==="all"?E:E.filter(e=>e.kind===st.f),show=L.slice(0,st.n);
   const chips=[["all","전체",E.length]].concat(TL_KINDS.map(([k,l])=>[k,l,cnt[k]||0])).map(([k,l,n])=>`<button type="button" class="chip" data-tlf="${k}" aria-pressed="${st.f===k}">${l} ${n}</button>`).join("");
   let h="",cur="";show.forEach(e=>{if(e.d!==cur){cur=e.d;h+=`<div class="tlday">${esc(tlDayLab(e.d))}</div>`}h+=tlRowHTML(e)});
   const aps=st.f==="ap"?L.filter(e=>e.st!=="반려"):[],apSum=aps.reduce((t,e)=>t+num(e.sum),0);
-  return `<div class="tlf" role="group" aria-label="종류로 걸러 보기">${chips}</div>${st.f==="ap"&&L.length?`<div class="hint" id="tlApSum">내가 볼 수 있는 결재 ${L.length}건${apSum&&(me.admin||canMoney())?" · 반려 뺀 합계 "+won(apSum):""} · 누르면 결재 서류가 열려요</div>`:""}
-  ${show.length?h:`<p class="hint" id="tlEmpty">${E.length?"이 종류의 기록은 아직 없어요":"아직 기록이 없어요 · 위 칸에 한 줄 적으면 바로 남아요. 사진·결재·확정본·일지는 올리는 대로 여기에 모여요"}</p>`}
+  return `<div class="tlf" role="group" aria-label="종류로 걸러 보기">${chips}</div>${st.f==="ap"&&L.length?`<div class="hint" id="tlApSum">내가 볼 수 있는 결재 ${L.length}건${apSum&&(me.admin||canMoney())?" · 반려 뺀 합계 "+won(apSum)+` <small class="muted" id="tlApNote">(사후 원가 합계와 다를 수 있어요 — 진행 중·일반관리 줄 포함)</small>`:""} · 누르면 결재 서류가 열려요</div>`:""}
+  ${show.length?h:`<p class="hint" id="tlEmpty">${E.length?"이 종류의 기록은 아직 없어요":"아직 기록이 없어요 · 위 칸에 한 줄 적으면 바로 남아요. 사진·결재·견적·확정본·일지는 올리는 대로 여기에 모여요"}</p>`}
   ${L.length>show.length?`<button type="button" class="btn tlmore" data-tlmore="1">더 보기 (남은 ${L.length-show.length}줄)</button>`:""}`}
-// 프로젝트 화면 '진행 상황' 칸의 카드: 한 줄 입력칸(메모/결정 · 말하기 · 저장) + 날짜별 묶음
+// 프로젝트 화면 '진행 상황' 칸의 카드: 한 줄 입력칸(메모/결정 · 말하기 · 남기기 — 프로젝트 창의 '저장'과 헷갈리지 않게 이름을 다르게) + 날짜별 묶음
 function tlHTML(d,id){const p=tlPj(id);if(!p||!d||!d.no)return "";const pv=hubV("projects",p);if(!pv||pv.__masked)return "";const st=tlSt(p.id);try{tlDictInit()}catch(e){}
   const mic=!!vlDict&&!vlDenied&&!PV;
   return `<section class="card tlbox" id="tlBox" data-tlpid="${esc(p.id)}" aria-label="기록 타임라인"><h4>기록 타임라인 <small class="muted" style="font-weight:400">메모·결정·사진·결재·확정본·일지가 날짜순으로 모여요</small></h4>
   <div class="tlin"><div class="tlseg" role="group" aria-label="기록 종류">${[["memo","메모"],["dec","결정"]].map(([k,l])=>`<button type="button" class="chip" data-tlkind="${k}" aria-pressed="${st.kind===k}">${l}</button>`).join("")}</div>
    <input id="tlText" class="search" maxlength="500" enterkeyhint="send" autocomplete="off" placeholder="${st.kind==="dec"?"결정한 것 한 줄 (예: 주방 상판은 흰색으로 확정)":"한 줄 메모 (예: 고객과 통화 · 타일 색 다시 고르기로)"}" aria-label="한 줄 기록"${PV?" disabled":""}>
-   <button type="button" class="btn" id="tlMic" data-tlmic="1"${mic?"":" hidden"}>말하기</button><button type="button" class="btn pri" id="tlAddBtn" data-tladd="1"${PV?' disabled title="미리 보기에서는 저장하지 않아요"':""}>저장</button></div>
+   <button type="button" class="btn" id="tlMic" data-tlmic="1"${mic?"":" hidden"}>말하기</button><button type="button" class="btn pri" id="tlAddBtn" data-tladd="1"${PV?' disabled title="미리 보기에서는 저장하지 않아요"':""}>남기기</button></div>
   <div class="hint" id="tlPart" aria-live="polite"></div>
   <div id="tlDyn">${tlDynHTML(p)}</div></section>`}
 // 프로젝트 화면 위쪽: 최근 결정 3개 (없으면 쓰기 버튼만)
@@ -7871,6 +7892,7 @@ function tlRefresh(){const b=document.getElementById("tlBox");if(b){const p=tlPj
 async function tlAdd(){const b=document.getElementById("tlBox"),inp=document.getElementById("tlText");if(!b||!inp||tlBusy)return;const pid=b.dataset.tlpid,tx=String(inp.value||"").trim();
   if(!tx){toast("내용을 한 줄 적어 주세요");inp.focus();return}if(PV){toast("미리 보기에서는 저장하지 않아요 (읽기 전용)");return}
   const p=tlPj(pid);if(!p||!tlCan(p)){toast("이 프로젝트에는 기록을 남길 수 없어요");return}
+  tlVOff(); // 듣는 중에 남기면 받아쓰기는 멈춤 (남긴 뒤 빈 칸에 말한 글이 다시 들어가지 않게)
   tlBusy=true;const btn=document.getElementById("tlAddBtn");if(btn)btn.disabled=true;
   try{if(vlSens(tx)&&!await okAsk("주민번호·계좌번호 같은 숫자가 들어 있어요. 프로젝트를 보는 직원 모두에게 보여요. 그래도 저장할까요?","그래도 저장","취소"))return;
     const kind=tlSt(pid).kind==="dec"?"결정":"메모",e={id:newId("pl"),at:nowISO(),type:kind,text:tx.slice(0,500),by:me.id,name:myName()};
@@ -7882,17 +7904,26 @@ async function tlAdd(){const b=document.getElementById("tlBox"),inp=document.get
 // 말하기 (받아쓰기): 퇴근 일지와 같은 dictation 손잡이(vlDict)를 같이 씀 — 누른 그 자리에서 바로 시작 · 말한 글은 입력칸에 들어가고 저장은 사람이 누름 · 한 번에 1분
 async function tlDictInit(){if(tlDictTry||vlDict!==undefined||mode!=="shared"||PV)return;tlDictTry=true;let d=null;try{d=await window.claude.use("dictation")}catch(e){d=null}if(vlDict===undefined){vlDict=d||null;if(vlDict)vlBind()}tlMicDraw()}
 function tlMicDraw(){const m=document.getElementById("tlMic");if(!m)return;const ok=!!vlDict&&!vlDenied&&!PV;m.hidden=!ok;const on=TLV.on&&(TLV.state==="listening"||TLV.state==="starting");m.classList.toggle("on",on);m.textContent=on?"멈추기":TLV.on&&TLV.state==="finishing"?"마무리 중…":"말하기";m.disabled=TLV.on&&TLV.state==="finishing";}
-function tlVStop(){if(TLV.tm){clearTimeout(TLV.tm);TLV.tm=null}}
-function tlMicTap(){if(!vlDict||vlDenied||PV||VL)return;if(TLV.on&&TLV.state==="finishing")return;
+function tlVStop(){if(TLV.tm){clearTimeout(TLV.tm);TLV.tm=null}if(TLV.iv){clearInterval(TLV.iv);TLV.iv=null}}
+function tlDropEnd(){TLV.drop=false;TLV.stopP=null;if(TLV.dropTm){clearTimeout(TLV.dropTm);TLV.dropTm=null}}
+// 타임라인 받아쓰기 끄기 (v0.99-58 검토 반려 고침): 카드가 사라질 때(창 닫기·남기기·다시 그리기·다른 화면·뒤로 가기)와 퇴근 일지를 열거나 퇴근 일지 말하기를 누를 때.
+// TLV.on 을 바로 내리고 받아쓰기를 멈춤. 멈추는 동안 늦게 오는 소식(마무리 글·상태)은 idle 이 올 때까지 버림(TLV.drop · 길어도 3초) — 퇴근 일지 칸으로 새지 않게
+function tlVOff(){if(!TLV.on)return false;const live=TLV.state!=="idle";tlVStop();TLV.on=false;TLV.state="idle";TLV.inp=null;
+  if(live&&vlDict){TLV.drop=true;let pr=null;try{pr=vlDict.stop()}catch(e){}const sp=Promise.race([Promise.resolve(pr).catch(()=>{}),new Promise(r=>setTimeout(r,3000))]).then(()=>{if(TLV.stopP===sp)tlDropEnd()});TLV.stopP=sp}
+  const part=document.getElementById("tlPart");if(part)part.textContent="";tlMicDraw();return true}
+// 듣기 시작한 그 입력칸이 화면에서 사라졌거나(창 닫힘·다시 그려짐·다른 탭) 퇴근 일지 창이 떴으면 끔 → true
+function tlVGone(){if(!TLV.on)return false;const i=document.getElementById("tlText");if(VL||!i||i!==TLV.inp||!i.getClientRects().length){tlVOff();return true}return false}
+function tlMicTap(){if(!vlDict||vlDenied||PV||VL)return;if(TLV.drop){toast("잠시 뒤에 다시 눌러 주세요");return}if(TLV.on&&tlVGone())return;if(TLV.on&&TLV.state==="finishing")return;
   if(TLV.on&&(TLV.state==="listening"||TLV.state==="starting")){try{vlDict.stop().catch(()=>{})}catch(e){}return}
-  TLV.on=true;TLV.state="starting";let pr=null;try{pr=vlDict.start({language:"ko-KR"})}catch(e){pr=Promise.reject({code:"upstream_error"})}
-  Promise.resolve(pr).catch(er=>{const c=er&&er.code;tlVStop();TLV.on=false;TLV.state="idle";if(c==="not_granted"||c==="unavailable"){vlDenied=true;toast(c==="unavailable"?"이 계정에서는 말하기를 쓸 수 없어요 · 글로 적어 주세요":"마이크를 쓰지 않기로 했어요 · 글로 적어 주세요")}else if(c!=="stopped"&&c!=="dismissed")toast(c==="rate_limited"?"잠시 뒤에 다시 눌러 주세요":"받아쓰기를 시작하지 못했어요 · 글로 적어 주세요");tlMicDraw()});tlMicDraw()}
+  const inp0=document.getElementById("tlText");if(!inp0)return;const g=++TLV.gen;
+  TLV.on=true;TLV.state="starting";TLV.inp=inp0;if(!TLV.iv)TLV.iv=setInterval(tlVGone,300);let pr=null;try{pr=vlDict.start({language:"ko-KR"})}catch(e){pr=Promise.reject({code:"upstream_error"})}
+  Promise.resolve(pr).then(()=>{if((!TLV.on||TLV.gen!==g)&&!(VL&&VL.micOn)){try{vlDict.stop().catch(()=>{})}catch(e){}}}, /* 여는 사이에 꺼졌으면(창 닫힘) 늦게 켜진 받아쓰기도 끔 */ er=>{if(TLV.gen!==g||!TLV.on)return;const c=er&&er.code;tlVStop();TLV.on=false;TLV.state="idle";if(c==="not_granted"||c==="unavailable"){vlDenied=true;toast(c==="unavailable"?"이 계정에서는 말하기를 쓸 수 없어요 · 글로 적어 주세요":"마이크를 쓰지 않기로 했어요 · 글로 적어 주세요")}else if(c!=="stopped"&&c!=="dismissed")toast(c==="rate_limited"?"잠시 뒤에 다시 눌러 주세요":"받아쓰기를 시작하지 못했어요 · 글로 적어 주세요");tlMicDraw()});tlMicDraw()}
 // vlBind 가 받은 받아쓰기 소식을 넘겨 줌 (TLV.on 인 동안만)
-function tlDictEv(type,e){const inp=document.getElementById("tlText"),part=document.getElementById("tlPart");
+function tlDictEv(type,e){if(tlVGone())return;const inp=document.getElementById("tlText"),part=document.getElementById("tlPart");
   if(type==="partial"){if(part)part.textContent=(e&&e.text)||"";return}
   if(type==="final"){let t=(e&&e.text)||"";if(part)part.textContent="";if(!t||!inp)return;const cur=String(inp.value||"");if(!cur.trim())t=t.replace(/^\s+/,"");inp.value=((cur.trim()?cur:"")+t).slice(0,500);return}
   if(type==="state"){const st=(e&&e.state)||"idle";TLV.state=st;if(st==="listening"&&!TLV.tm)TLV.tm=setTimeout(()=>{TLV.tm=null;try{vlDict.stop().catch(()=>{})}catch(x){}},VL_SEC*1000);
-    if(st==="idle"){tlVStop();TLV.on=false;const r=e&&e.reason;if(r==="not_granted"||r==="unavailable")vlDenied=true;if(part)part.textContent=r==="not_granted"||r==="unavailable"?"말하기를 쓸 수 없어요 · 글로 적어 주세요":inp&&String(inp.value||"").trim()?"말한 글을 확인하고 ‘저장’을 눌러 주세요":""}
+    if(st==="idle"){tlVStop();TLV.on=false;const r=e&&e.reason;if(r==="not_granted"||r==="unavailable")vlDenied=true;if(part)part.textContent=r==="not_granted"||r==="unavailable"?"말하기를 쓸 수 없어요 · 글로 적어 주세요":inp&&String(inp.value||"").trim()?"말한 글을 확인하고 ‘남기기’를 눌러 주세요":""}
     else if(!inp){try{vlDict.stop().catch(()=>{})}catch(x){}}
     tlMicDraw()}}
 document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("[data-tladd],[data-tlmic],[data-tlkind],[data-tlf],[data-tlmore],[data-tlgo]");if(!t)return;
@@ -8076,7 +8107,7 @@ loadLocal();me.admin=true;me.isOwner=true;render();try{askFab()}catch(e){}
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{phUpload:(...a)=>phUpload(...a),phList:p=>phList(p),pjRaw:r=>pjRaw(r),phSrc:id=>phSrc(id),phBlobSize:async id=>(await phBlob(id)).size});
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{vl:()=>VL&&JSON.parse(JSON.stringify(Object.assign({},VL,{ctl:null}))),vlv:()=>JSON.parse(JSON.stringify(VLV)),vlb:()=>JSON.parse(JSON.stringify(VLB)),vlbLoad:()=>vlbLoad(true),vlOpen,vlPjs:()=>vlPjs().map(p=>p.id),vlSens,vlMask,vlNoMoney,vlPrompt:t=>vlPrompt(t),vlMatch:n=>{const p=vlMatch(n,vlPjs());return p?p.id:null},vlDenied:()=>vlDenied,vlNoAI:()=>vlNoAI,vlLeft:n=>{if(VL)VL.left=n}});
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{gs:()=>gsLast,sc:()=>scLast,rf:()=>rfLast,rfNext,rfList,rfUntil,refCodeOf,scInfo,scTexts,gsNow,gsCfg,routeAuto:typeof routeAuto==="function"?routeAuto:null,fstKey,fstSignJs,fstSign,fstCan,hubShareHTML,fsData,fsSched,qaBuild,qaPlan,qaDoc,qaFileName,hfro,qaInit,qaP:()=>QA_P,qaSheet:()=>sheet&&{qa:sheet.qa,qe:sheet.qe,costPlain:!!sheet.costPlain},vat10,withVat,cpg:()=>CPG,cmaskNative:()=>CMASK_NATIVE,gnQr,gnUrl,gnCoupon,gnTelOf,gnCfg,gnDefaults,gnBtnHTML,gnOpen,gnMake,gnPaper,gn:()=>GN&&JSON.parse(JSON.stringify({f:GN.f,coupon:GN.coupon,pid:GN.pid,logged:GN.logged,last:GN.last||null})),gnCanvas:()=>GN?gnMake().canvas:null,gnDefaults,gnUnit,gnStatRows,gnStatPull,gnStatSees,keepLog:()=>KEEP_LOG}); // 시험 도구(가짜 저장소)에서만 생기는 손잡이 — 실제 화면에는 없음
-  if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{tlEvents:pid=>tlEvents(tlPj(pid)),tlAps:pid=>tlAps(tlPj(pid)),tlv:()=>Object.assign({},TLV,{tm:!!TLV.tm}),apPjOf:x=>{const p=apPjOf(x);return p?p.id:null},ceo:()=>CEO.snap&&JSON.parse(JSON.stringify(CEO.snap)),ceoSlotAt,ceoStale,ceoCount,ceoRecount,ceoPartOf,ceoAlerts:()=>ceoAlerts(),ceoRed:()=>ceoRed(()=>false)}); // v0.99-53 E 시험 손잡이
+  if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{tlEvents:pid=>tlEvents(tlPj(pid)),tlAps:pid=>tlAps(tlPj(pid)),tlv:()=>({on:TLV.on,state:TLV.state,tm:!!TLV.tm,drop:TLV.drop,iv:!!TLV.iv}),apPjOf:x=>{const p=apPjOf(x);return p?p.id:null},ceo:()=>CEO.snap&&JSON.parse(JSON.stringify(CEO.snap)),ceoSlotAt,ceoStale,ceoCount,ceoRecount,ceoPartOf,ceoAlerts:()=>ceoAlerts(),ceoRed:()=>ceoRed(()=>false)}); // v0.99-53 E 시험 손잡이
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{sa:()=>JSON.parse(JSON.stringify(SA)),saRows:()=>{const D=saRows();return {T:D.T,late:D.late,mgrs:D.mgrs,none:D.none.map(p=>p.id),rows:D.rows.map(r=>({id:r.p.id,mgrs:r.mgrs,items:r.items}))}},saLateProcs:(id,T)=>saLateProcs((S.projects||[]).find(p=>p.id===id),T||saToday()),saZoomSet}); // v0.99-55 C 시험 손잡이
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{plOk:()=>plOk(),plMin:()=>plMin(),pl:()=>plOk()?{rows:plList().map(r=>({id:r.p.id,no:r.p.no,ca:r.ca,est:r.est,po:r.po,post:r.post,got:r.got,left:r.left,eR:r.eR,aR:r.aR,key:r.key,as:r.as,low:r.low,year:r.year,part:r.part})),sum:plSum(plList())}:null,plView:()=>renderPl(),stl:id=>{const p=S.projects.find(x=>x.id===id);if(!p||!canMoney())return null;const x=stlData(p);return {ca:x.ca,po:x.po,post:x.post,got:x.got,left:x.left,rate:x.rate,cost:x.cost}}}); // v0.99-56 D 시험 손잡이
   if(me.admin)db.collection("activity").orderBy("at","desc").limit(40).onSnapshot(snap=>{S.activity=snap.docs.map(d=>Object.assign({id:d.id},d.data()));render();resolveNames()},()=>{});

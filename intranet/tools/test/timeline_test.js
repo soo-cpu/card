@@ -72,7 +72,7 @@ const R=[];const ok=(n,v,x)=>{R.push(!!v);console.log(v?'통과':'실패',n,x===
 
  // ================= 가) 날짜순 합치기 (대표) =================
  await openPj(A,'p1');
- ok('가1 프로젝트 화면에 ‘기록 타임라인’ 카드 + 한 줄 입력칸·메모/결정 고르기·저장 버튼',await A.locator('#tlBox').isVisible()&&await A.locator('#tlText').isVisible()&&await A.locator('#tlBox [data-tlkind="memo"]').isVisible()&&await A.locator('#tlBox [data-tlkind="dec"]').isVisible()&&await A.locator('#tlAddBtn').isVisible());
+ ok('가1 프로젝트 화면에 ‘기록 타임라인’ 카드 + 한 줄 입력칸·메모/결정 고르기·‘남기기’ 버튼',await A.locator('#tlBox').isVisible()&&await A.locator('#tlText').isVisible()&&await A.locator('#tlBox [data-tlkind="memo"]').isVisible()&&await A.locator('#tlBox [data-tlkind="dec"]').isVisible()&&await A.locator('#tlAddBtn').isVisible());
  const ev=await A.evaluate(()=>window.__hfT.tlEvents('p1'));const kinds=[...new Set(ev.map(e=>e.kind))].sort();
  ok('가2 여섯 종류가 모두 모임 (메모·결정·사진·결재·확정본·일지)',JSON.stringify(kinds)===JSON.stringify(["ap","dec","log","memo","photo","spec"]),kinds);
  ok('가3 최신 날짜부터 (날짜 내림차순 · 같은 날은 늦은 시각부터)',ev.every((e,i)=>i===0||ev[i-1].d>e.d||(ev[i-1].d===e.d))&&ev[0].d===T&&ev[ev.length-1].d===D(-6),ev.map(e=>e.d.slice(5)+e.kind));
@@ -195,7 +195,7 @@ const R=[];const ok=(n,v,x)=>{R.push(!!v);console.log(v?'통과':'실패',n,x===
  // 받아쓰기 없음 (null) + 휴대폰 390px
  {const {open:openM,dbNow:dbM}=await mkCtx({viewport:{width:390,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   const AM=await openM('admin','',12000);const JM=await openM('jjh','');await openPj(JM,'p1');
-  ok('라15 받아쓰기가 없으면 ‘말하기’ 버튼 없음 · 입력칸·저장은 있음',await JM.locator('#tlMic').isHidden()&&await JM.locator('#tlText').isVisible()&&await JM.locator('#tlAddBtn').isVisible());
+  ok('라15 받아쓰기가 없으면 ‘말하기’ 버튼 없음 · 입력칸·‘남기기’는 있음',await JM.locator('#tlMic').isHidden()&&await JM.locator('#tlText').isVisible()&&await JM.locator('#tlAddBtn').isVisible());
   await JM.locator('#tlTop [data-tlgo]').tap();await wait(600);
   ok('라16 위쪽 ‘메모·결정 쓰기’를 누르면 입력칸으로 감',await JM.evaluate(()=>{const r=document.getElementById('tlText').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.activeElement&&document.activeElement.id==='tlText'}));
   const m=await JM.evaluate(()=>{const sh=document.querySelector('#veil .sheet'),bx=document.getElementById('tlBox'),r=bx.getBoundingClientRect();const small=[...bx.querySelectorAll('button:not([hidden]),input'),...document.querySelectorAll('#tlTop button')].filter(e=>e.offsetParent&&!e.classList.contains('tlrow')).map(e=>({t:(e.textContent||e.id).trim().slice(0,12),h:Math.round(e.getBoundingClientRect().height)})).filter(x=>x.h<44);
@@ -208,6 +208,83 @@ const R=[];const ok=(n,v,x)=>{R.push(!!v);console.log(v?'통과':'실패',n,x===
   ok('라19 390px: 폰에서 저장 · 긴 글도 넘치지 않음',m2.has&&m2.shW<=m2.shC+1&&plogOf(await dbM(),'mine/u_jjh/projects/p1').filter(x=>/^폰에서 쓴 한 줄 메모/.test(x.text)).length===1,m2);
   if(process.env.OUT)await JM.screenshot({path:path.join(process.env.OUT,'timeline_390.png')}).catch(()=>{})}
  if(process.env.OUT){await A.evaluate(()=>{const b=document.getElementById('tlBox');b&&b.scrollIntoView()});await A.screenshot({path:path.join(process.env.OUT,'timeline_pc.png')}).catch(()=>{})}
+
+ // ===== 바) 검토 반려 고침 (2026-11-28 v11-fix2): 타임라인 말하기 ↔ 퇴근 일지 말하기 · '남기기' 이름 · 업무 보고 사진·견적 차수 줄 · 합계 안내 =====
+ {const SEED2=Object.assign({},SEED,{
+   "reports/r1":{d:D(-2),who:"정진혁",createdBy:"u_jjh",ppno:"P-2611-901",work:"욕실 방수",files:[{id:"as_r1",name:"r1.jpg",type:"image/jpeg"},{id:"as_r2",name:"r2.jpg",type:"image/jpeg"},{id:"as_r3",name:"r3.jpg",type:"image/jpeg"}],createdAt:noon(-2),updatedAt:noon(-2)},
+   "reports/r2":{d:D(-3),who:"이봄이",createdBy:"u_bom",ppno:"P-2611-901",work:"도면 수정",files:[{id:"as_r4",name:"r4.jpg",type:"image/jpeg"}],createdAt:noon(-3),updatedAt:noon(-3)},
+   "reports/r3":{d:D(-3),who:"정진혁",createdBy:"u_jjh",ppno:"P-2611-901",work:"사진 없는 보고",files:[],createdAt:noon(-3),updatedAt:noon(-3)},
+   "reports/r4":{d:D(-2),who:"정진혁",createdBy:"u_jjh",ppno:"P-2609-902",work:"다른 현장 보고",files:[{id:"as_r5",name:"r5.jpg",type:"image/jpeg"}],createdAt:noon(-2),updatedAt:noon(-2)},
+   "quotes/q1":{qno:"Q-2611-901-1",pno:"P-2611-901",name:"홍길동",d:D(-8),amount:31313131,status:"제출",items:[],createdBy:"u_jjh",createdAt:noon(-8),updatedAt:noon(-8)},
+   "quotes/q2":{qno:"Q-2611-901-2",pno:"P-2611-901",name:"홍길동",d:D(-6),amount:32323232,status:"계약",items:[],createdBy:"u_bom",createdAt:noon(-6),updatedAt:noon(-6)},
+   "quotes/q3":{qno:"Q-2609-902-1",pno:"P-2609-902",name:"홍길동",d:D(-6),amount:34343434,status:"제출",items:[],createdBy:"u_bom",createdAt:noon(-6),updatedAt:noon(-6)}});
+  const {dbNow:db2,open:open2}=await mkCtx({viewport:{width:1280,height:900}},SEED2);
+  const A2=await open2('admin',FAKEDICT,12000);const before2=await db2();
+  const J2=await open2('jjh',FAKEDICT),B2=await open2('bom',FAKEDICT);
+  const tlv=P=>P.evaluate(()=>Object.assign({st:window.__dict.state(),starts:window.__dict.starts,stops:window.__dict.stops,mic:(document.getElementById('tlMic')||{}).textContent||''},window.__hfT.tlv()));
+  // --- '남기기' 이름
+  await openPj(A2,'p1');
+  ok('바1 타임라인 한 줄 저장 단추 이름은 ‘남기기’ (프로젝트 창 ‘저장’과 다름) · 창 ‘저장’ 단추는 그대로',(await A2.locator('#tlAddBtn').innerText()).trim()==='남기기'&&(await A2.locator('#saveSheet').innerText()).trim()==='저장'&&await A2.evaluate(()=>[...document.querySelectorAll('.sheet button')].filter(b=>b.textContent.trim()==='저장').length===1&&[...document.querySelectorAll('.sheet button')].find(b=>b.textContent.trim()==='저장').id==='saveSheet'),await A2.evaluate(()=>[...document.querySelectorAll('.sheet button')].filter(b=>/저장|남기기/.test(b.textContent)).map(b=>b.id+':'+b.textContent.trim())));
+  // --- 업무 보고 사진 · 견적 차수 줄
+  const rA=await rows(A2),evA=await A2.evaluate(()=>window.__hfT.tlEvents('p1'));
+  const repA=rA.filter(r=>r.k==='photo'&&/업무 보고/.test(r.t)),qA=rA.filter(r=>r.k==='quote');
+  ok('바2 대표: 업무 보고 사진 줄 2줄 (정진혁 3장 · 이봄이 1장 — 사진 없는 보고·다른 현장 보고는 없음) · 종류는 ‘사진’',repA.length===2&&repA.some(r=>r.t==='업무 보고 사진 3장'&&/정진혁/.test(r.w))&&repA.some(r=>r.t==='업무 보고 사진 1장'&&/이봄이/.test(r.w))&&repA.every(r=>r.lab==='사진'),repA);
+  ok('바3 대표: 견적 차수 줄 2줄 — ‘견적 1차 작성’(정진혁) · ‘견적 2차 작성’(이봄이) · 종류 ‘견적’ · 다른 프로젝트 견적 없음',qA.length===2&&qA.some(r=>r.t==='견적 1차 작성'&&/정진혁/.test(r.w))&&qA.some(r=>r.t==='견적 2차 작성'&&/이봄이/.test(r.w))&&qA.every(r=>r.lab==='견적'),qA);
+  const QM=/31,?313,?131|32,?323,?232|34,?343,?434|Q-2611-901|제출|계약$/;
+  ok('바4 견적 줄에 금액·견적 번호·상태 없음 (화면 줄 · tlEvents · 오늘 함수)',qA.every(r=>!QM.test(r.t))&&!/31313131|32323232|34343434|31,313,131|32,323,232/.test(JSON.stringify(evA))&&!/31,313,131|32,323,232|견적/.test(JSON.stringify(await A2.evaluate(()=>window.v11TimelineToday()))),qA);
+  ok('바5 견적 필터 칩 ‘견적 2’ · 날짜는 만든 날',/견적 2/.test(await A2.locator('#tlBox [data-tlf="quote"]').innerText())&&evA.filter(e=>e.kind==='quote').map(e=>e.d).sort().join()===[D(-8),D(-6)].sort().join(),evA.filter(e=>e.kind==='quote').map(e=>e.d));
+  await A2.locator('#tlBox [data-tlf="quote"]').click();await wait(300);await A2.locator('#tlDyn .tlrow.k-quote').first().click();await wait(1200);
+  ok('바6 견적 줄을 누르면 그 견적 카드가 열림 (금액은 거기서)',await A2.evaluate(()=>{const s=window.__hfT.sheet();return !!s&&s.col==='quotes'}),await A2.evaluate(()=>window.__hfT.sheet()));
+  await A2.evaluate(()=>{const c=document.getElementById('closeSheet');c&&c.click()});await wait(600);await openPj(A2,'p1');
+  // 합계 안내
+  await A2.locator('#tlBox [data-tlf="ap"]').click();await wait(300);const sumA=await A2.locator('#tlApSum').innerText();
+  ok('바7 결재 필터 합계 옆 작은 안내 “사후 원가 합계와 다를 수 있어요 (진행 중·일반관리 줄 포함)”',/반려 뺀 합계 11,112,222원/.test(sumA)&&/사후 원가 합계와 다를 수 있어요/.test(sumA)&&/진행 중·일반관리 줄 포함/.test(sumA)&&await A2.locator('#tlApNote').count()===1,sumA);
+  // 직원 화면
+  await openPj(J2,'p1');await openPj(B2,'p1');const rJ=await rows(J2),rB=await rows(B2);
+  ok('바8 정진혁(실무 팀): 업무 보고 사진은 본인 보고만 (이봄이 보고 줄 없음) · 견적 차수 2줄 · 금액 없음',rJ.filter(r=>/업무 보고/.test(r.t)).length===1&&rJ.some(r=>r.t==='업무 보고 사진 3장')&&rJ.filter(r=>r.k==='quote').length===2&&!/31,?313,?131|32,?323,?232/.test(await boxTxt(J2)),rJ.filter(r=>/업무 보고|견적/.test(r.t)));
+  ok('바9 이봄이(실무 팀): 본인 보고(1장)만 · 정진혁 보고 줄 없음',rB.filter(r=>/업무 보고/.test(r.t)).length===1&&rB.some(r=>r.t==='업무 보고 사진 1장'),rB.filter(r=>/업무 보고/.test(r.t)));
+  await J2.locator('#tlBox [data-tlf="ap"]').click();await wait(300);const sumJ=await J2.locator('#tlApSum').innerText().catch(()=>'');await J2.locator('#tlBox [data-tlf="all"]').click();await wait(200);
+  ok('바10 실무 팀 화면에는 합계도 합계 안내도 없음',!/합계|사후 원가/.test(sumJ),sumJ);
+  {const d=await db2();ok('바11 업무 보고·견적 자료는 읽기만 (reports·quotes 문서 그대로)',Object.keys(before2).filter(k=>/^(reports|quotes)\//.test(k)).every(k=>JSON.stringify(d[k])===JSON.stringify(before2[k])))}
+  // --- 말하기 교차 (검토 재현 1·2)
+  ok('바12 화면·프로젝트 창을 열기만 해서는 start 안 불림',(await tlv(J2)).starts===0&&(await tlv(B2)).starts===0);
+  // 재현 2: 타임라인이 듣는 중에 퇴근 일지 창을 열어 말함
+  await J2.locator('#tlMic').click();await wait(400);const j1=await tlv(J2);
+  await J2.evaluate(()=>{window.__hfT.vlOpen()});await wait(1000);const j2=await tlv(J2);
+  ok('바13 타임라인 듣는 중 퇴근 일지 창을 열면 타임라인 받아쓰기가 멈춤 (받아쓰기 idle · TLV.on 내림 · 타임라인 단추 ‘말하기’)',j1.st==='listening'&&j1.on===true&&j2.st==='idle'&&j2.on===false&&j2.drop===false&&j2.tm===false&&j2.iv===false&&j2.mic==='말하기',{j1,j2});
+  await J2.locator('#vlMic').click();await wait(500);const j3=await tlv(J2);const said=await J2.evaluate(()=>window.__dict.say(' 교차 말하기 글'));await wait(300);
+  const w1=await J2.evaluate(()=>({vl:(document.getElementById('vlText')||{}).value,tl:(document.getElementById('tlText')||{}).value,vlMic:(document.getElementById('vlMic')||{}).textContent}));
+  ok('바14 이어서 퇴근 일지 ‘말하기’ 첫 번째 누름에 바로 들음 → 말한 글이 퇴근 일지 칸으로 · 가려진 타임라인 칸으로 새지 않음',j3.st==='listening'&&said===true&&w1.vl==='교차 말하기 글'&&!w1.tl&&w1.vlMic==='멈추기',{j3,w1});
+  // 반대: 퇴근 일지가 듣는 중에 (뒤에 가린) 타임라인 말하기를 누름
+  const s0=(await tlv(J2)).starts;await J2.evaluate(()=>{const m=document.getElementById('tlMic');m&&m.click()});await wait(300);const j4=await tlv(J2);await J2.evaluate(()=>window.__dict.say(' 이어서 말함'));await wait(200);
+  ok('바15 퇴근 일지가 듣는 중에 타임라인 ‘말하기’가 눌려도 아무 일 없음 (start 안 불림 · TLV.on 그대로 내림 · 퇴근 일지는 계속 들음)',j4.starts===s0&&j4.on===false&&j4.st==='listening'&&await J2.locator('#vlText').inputValue()==='교차 말하기 글 이어서 말함'&&!(await J2.evaluate(()=>(document.getElementById('tlText')||{}).value)),j4);
+  await J2.locator('#vlMic').click();await wait(300);await J2.evaluate(()=>{window.__hfT.vlClose&&window.__hfT.vlClose()});await J2.evaluate(()=>{const b=document.querySelector('#vlVeil [data-vlclose]');b&&b.click()});await wait(400);
+  // 재현 1: 타임라인 듣는 중 프로젝트 창을 닫음 → 퇴근 일지 말하기
+  await B2.locator('#tlMic').click();await wait(400);const k0=await tlv(B2);
+  await B2.evaluate(()=>{const c=document.getElementById('closeSheet');c&&c.click()});await wait(800);const k1=await tlv(B2);
+  ok('바16 타임라인 듣는 중 프로젝트 창을 닫으면 받아쓰기가 멈춤 (‘듣는 중’으로 남지 않음 · TLV.on 내림 · 1분 타이머 없음)',k0.st==='listening'&&k1.st==='idle'&&k1.on===false&&k1.tm===false&&k1.iv===false&&await B2.locator('#tlBox').count()===0,{k0,k1});
+  await B2.evaluate(()=>{window.__hfT.vlOpen()});await wait(1000);await B2.locator('#vlMic').click();await wait(500);const saidK=await B2.evaluate(()=>window.__dict.say(' 창 닫은 뒤 말'));await wait(300);
+  ok('바17 창을 닫은 뒤 퇴근 일지 ‘말하기’: 첫 번째 누름에 바로 ‘멈추기’로 바뀌고 말한 글이 퇴근 일지 칸에 들어감',saidK===true&&await B2.locator('#vlText').inputValue()==='창 닫은 뒤 말'&&(await B2.locator('#vlMic').innerText()).trim()==='멈추기',[saidK,await B2.locator('#vlText').inputValue().catch(()=>'-')]);
+  await B2.locator('#vlMic').click();await wait(300);await B2.evaluate(()=>{window.__hfT.vlClose&&window.__hfT.vlClose()});await B2.evaluate(()=>{const b=document.querySelector('#vlVeil [data-vlclose]');b&&b.click()});await wait(400);
+  // 멈추는 사이 늦게 온 글(꼬리)이 퇴근 일지로 새지 않음 + 타임라인이 아직 마무리 중일 때 바로 눌러도 됨
+  await openPj(B2,'p1');await B2.locator('#tlMic').click();await wait(400);await B2.evaluate(()=>{window.__dict.tail=' 타임라인 꼬리 글';window.__hfT.vlOpen()});await B2.locator('#vlMic').click();await wait(700);
+  const t1=await tlv(B2);const saidT=await B2.evaluate(()=>window.__dict.say(' 바로 누른 말'));await wait(300);const wT=await B2.evaluate(()=>({vl:(document.getElementById('vlText')||{}).value,tl:(document.getElementById('tlText')||{}).value}));
+  ok('바18 타임라인이 마무리 중일 때 곧바로 퇴근 일지 ‘말하기’를 눌러도 이어서 들음 · 타임라인에서 늦게 온 글은 퇴근 일지 칸에 안 들어감',t1.st==='listening'&&t1.on===false&&t1.drop===false&&saidT===true&&wT.vl==='바로 누른 말'&&!/꼬리/.test(wT.vl||'')&&!/바로 누른/.test(wT.tl||''),{t1,wT});
+  await B2.locator('#vlMic').click();await wait(300);await B2.evaluate(()=>{window.__hfT.vlClose&&window.__hfT.vlClose()});await B2.evaluate(()=>{const b=document.querySelector('#vlVeil [data-vlclose]');b&&b.click()});await wait(400);
+  // 남기기 · 다시 그리기 · 다른 화면 · 여는 사이 닫기
+  await openPj(B2,'p1');await B2.locator('#tlMic').click();await wait(400);await B2.evaluate(()=>window.__dict.say(' 말하고 바로 남김'));await wait(150);await B2.locator('#tlAddBtn').click();await wait(1500);const a1=await tlv(B2);
+  ok('바19 듣는 중 ‘남기기’ → 받아쓰기 멈춤 · 줄은 한 번 저장 · 입력칸 비워짐',a1.st==='idle'&&a1.on===false&&a1.mic==='말하기'&&plogOf(await db2(),'mine/u_bom/projects/p1').filter(x=>x.text==='말하고 바로 남김').length===1&&await B2.locator('#tlText').inputValue()==='',a1);
+  await B2.locator('#tlMic').click();await wait(400);const g0=await tlv(B2);await B2.evaluate(()=>window.__hfT.open('projects','p1'));await wait(900);const g1=await tlv(B2);
+  ok('바20 듣는 중 프로젝트 창이 다시 그려지면(입력칸이 새로 생김) 받아쓰기 멈춤 · 단추는 ‘말하기’',g0.st==='listening'&&g1.st==='idle'&&g1.on===false&&g1.mic==='말하기',{g0,g1});
+  await B2.locator('#tlMic').click();await wait(400);await B2.evaluate(()=>{history.back()});await wait(1200);const h1=await tlv(B2),vis=await B2.locator('#tlText').isVisible().catch(()=>false);
+  ok('바21 듣는 중 뒤로 가기 → 타임라인 칸이 사라졌으면 받아쓰기도 멈춤',vis?h1.on===true:(h1.st==='idle'&&h1.on===false&&h1.iv===false),{h1,vis});
+  if(vis){await B2.locator('#tlMic').click();await wait(300)}
+  await B2.evaluate(()=>{const c=document.getElementById('closeSheet');c&&c.click()});await wait(500);await openPj(B2,'p1');
+  await B2.locator('#tlMic').click();await B2.evaluate(()=>{location.hash='#home';const c=document.getElementById('closeSheet');c&&c.click()});await wait(1200);const n1=await tlv(B2);
+  ok('바22 여는 사이(마이크 여는 중)에 창을 닫고 다른 화면으로 가도 받아쓰기가 켜진 채 남지 않음',n1.st==='idle'&&n1.on===false&&n1.tm===false&&n1.iv===false,n1);
+  await openPj(B2,'p1');await B2.locator('#tlMic').click();await wait(400);await B2.evaluate(()=>window.__dict.say(' 다시 정상 말하기'));await wait(150);const z1=await tlv(B2);await B2.locator('#tlMic').click();await wait(400);
+  ok('바23 그 뒤에도 타임라인 말하기는 정상 (듣고 → 입력칸에 글 → 멈추기)',z1.st==='listening'&&z1.on===true&&await B2.locator('#tlText').inputValue()==='다시 정상 말하기'&&(await tlv(B2)).st==='idle',z1);
+  for(const P of [A2,J2,B2])await P.close()}
 
  ok('마1 화면 오류 없음',errs.length===0,errs.slice(0,5));
  ok('마2 alert·confirm·prompt·새 창 없음',dialogs.length===0&&opens.length===0,[dialogs,opens]);
