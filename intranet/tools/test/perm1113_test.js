@@ -50,7 +50,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
 
  // ───────── 대표 화면을 먼저 한 번 열어 직원 사본을 만든 세계 ─────────
  const Wd=await world();let A=await Wd.open('admin',14000);
- if(on('0')){const t=await text(A);ok('0 대표 홈 최근 활동: 전부 보임',/법인카드 대금 비밀결재/.test(t)&&/고용산재보험료 비밀결재/.test(t)&&/인사카드 비밀활동/.test(t))}
+ if(on('0')){await go(A,'#home',1200);/* v0.99-54: 대표 첫 화면이 현황판이라 홈은 #home 으로 */const t=await text(A);ok('0 대표 홈 최근 활동: 전부 보임',/법인카드 대금 비밀결재/.test(t)&&/고용산재보험료 비밀결재/.test(t)&&/인사카드 비밀활동/.test(t))}
  // 화면별 점검 (실제 로그인 · 미리 보기 공통)
  async function sweep(P,who,how){const tag=`${NAME[who]} ${how}`;const own=who==='jjh'?'정진혁 올린 결재':who==='bom'?'이봄이 올린 결재':'법인카드 대금 비밀결재';const full=who==='cja';
   const n=await navs(P);
@@ -74,8 +74,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
    ok(`0 ${tag} 나머지 9화면 돌아봄`,true)}
   const h1=async h=>{await go(P,h,700);return P.evaluate(()=>{const e=document.querySelector('#view h1');return e?e.innerText:''})};
   if(on('1b')){ok(`1b ${tag} 메뉴: 현장 원가 (주간) ${full?'있음':'없음'}`,n.includes('#fcost')===full,n.join(' '));const t=await h1('#fcost');ok(`1b ${tag} 주소 #fcost 직접: ${full?'열림':'안 열림'}`,/현장 원가/.test(t)===full,t)}
-  if(on('5')){ok(`5 ${tag} 메뉴: 경영 대시보드·빈칸 목록·자료 변경 소식·미리 보기 없음`,!n.some(x=>['#fdash','#blanks','#drvchg','#preview','#bonus','#amtchk','#mysign'].includes(x)),n.join(' '));
-   for(const [h,re] of [['#fdash',/경영 대시보드/],['#blanks',/빈칸 목록/],['#drvchg',/자료 변경 소식/],['#bonus',/성과금/],['#preview',/미리 보기/]]){const t=await h1(h);if(re.test(t))ok(`5 ${tag} 주소 ${h} 직접: 안 열림`,false,t)}
+  if(on('5')){ok(`5 ${tag} 메뉴: 경영 대시보드·빈칸 목록·자료 변경 소식·미리 보기 없음`,!n.some(x=>['#fdash','#blanks','#drvchg','#boss','#preview','#bonus','#amtchk','#mysign'].includes(x)),n.join(' '));
+   for(const [h,re] of [['#fdash',/경영 대시보드/],['#blanks',/빈칸 목록/],['#drvchg',/자료 변경 소식/],['#boss',/대표 현황판|자료 변경 소식/],['#bonus',/성과금/],['#preview',/미리 보기/]]){const t=await h1(h);if(re.test(t))ok(`5 ${tag} 주소 ${h} 직접: 안 열림`,false,t)}
    ok(`5 ${tag} 주소 직접 입력 5개(#fdash·#blanks·#drvchg·#bonus·#preview) 돌아봄`,true);
    await go(P,'#home',900);const t=await text(P);ok(`5·11 ${tag} 홈: 빈칸 카드·채움률·경영 카드 없음`,!/내 빈칸|빈칸 목록|자료 채움률|현장 원가 주의|이번 주 현장 원가|자료 변경 소식/.test(t),(t.match(/내 빈칸|빈칸 목록|자료 채움률|현장 원가 주의|이번 주 현장 원가|자료 변경 소식/)||[]).join(','));
    if(full){ok(`5·12 ${tag} 메뉴: 재무제표·캐시플로우·경리 자료함·인사 관리·미수금은 그대로`,['#fstate','#cflow','#fbox','#staff','#recv','#approvals','#myhr'].every(x=>n.includes(x)),n.join(' '));const c=await h1('#cflow');const ct=await text(P);ok(`5 ${tag} 캐시플로우: 열리고 ‘자금 관리 원본’ 버튼 없음`,/캐시플로우/.test(c)&&!/자금 관리 원본/.test(ct))}
@@ -105,7 +105,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
   if(NAV[who])ok(`공통 ${NAME[who]}: 미리 보기 메뉴 = 실제 로그인 메뉴`,JSON.stringify(n)===JSON.stringify(NAV[who]),'미리:'+n.join(' ')+' | 실제:'+NAV[who].join(' '));
   await A.locator('[data-pvexit]').click();await wait(9000)}
  if(on('0')){const d=await Wd.D();ok('0 원본 그대로: 프로젝트의 과거 결재·합계 남아 있음',d['projects/p1'].costTotal===8765432&&d['projects/p1'].approvals.length===1)}
- if(on('5')){const n=await navs(A);ok('5 대표 메뉴: 경영 대시보드·빈칸 목록·자료 변경 소식·현장 원가·미리 보기 있음',['#fdash','#blanks','#drvchg','#fcost','#preview','#sitedocs'].every(x=>n.includes(x)),n.join(' '));await go(A,'#cflow',900);ok('5 대표 캐시플로우: ‘자금 관리 원본’ 버튼 있음',/자금 관리 원본/.test(await text(A)));
+ if(on('5')){const n=await navs(A);ok('5 대표 메뉴: 경영 대시보드·빈칸 목록·자료 변경 소식·현장 원가·미리 보기 있음',['#fdash','#blanks','#boss'/* v0.99-54: 자료 변경 소식은 대표 현황판(#boss)으로 합침 */,'#fcost','#preview','#sitedocs'].every(x=>n.includes(x)),n.join(' '));await go(A,'#cflow',900);ok('5 대표 캐시플로우: ‘자금 관리 원본’ 버튼 있음',/자금 관리 원본/.test(await text(A)));
   await go(A,'#sitedocs',1500);const t=await text(A);ok('7 대표 현장 자료: 모든 묶음 보임',/단가표/.test(t)&&/인트라넷 첨부/.test(t)&&/2026-11 시험 현장/.test(t));const d=await Wd.D();ok('7 대표 목록(acct/_drv/site) 그대로 9건',d['acct/_drv/site/c0'].items.length===9)}
  await A.close();await Wd.ctx.close();
 

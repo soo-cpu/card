@@ -61,12 +61,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(name,v,extr
  for(const w of ['jjh','cja']){const P=await open(E,w);await P.evaluate(()=>{location.hash="#home"});await wait(1000);const t=await P.evaluate(()=>document.body.innerText);ok('4 '+w+' 홈: 도입 요약·버전 기록 안 보임',!/인트라넷 도입 요약|버전 기록|v0\.99-/.test(t));await P.close()}
  await E.ctx.close();
  // ===== 휴대폰 (정진혁, Pixel 7) =====
- E=await mk(Object.assign({},devices['Pixel 7']));{const Jn=await open(E,'jjh');const nv=await Jn.evaluate(()=>[...document.querySelectorAll('#nav>a')].filter(a=>getComputedStyle(a).display!=="none").length);ok('2 정진혁 휴대폰 메뉴: 중요한 메뉴만',nv<=9,'보이는 메뉴 '+nv);await attachTest(Jn,'휴대폰 정진혁');await Jn.close()}
+ E=await mk(Object.assign({},devices['Pixel 7']));{const Jn=await open(E,'jjh');const nv=await Jn.evaluate(()=>[...document.querySelectorAll('#nav>a')].filter(a=>getComputedStyle(a).display!=="none").length);ok('2 정진혁 휴대폰 메뉴: 중요한 메뉴만',nv<=10/* v0.99-54: 전 직원 '전체 일정'(#allsched) 메뉴가 휴대폰 중요 메뉴에 더해짐 */,'보이는 메뉴 '+nv);await attachTest(Jn,'휴대폰 정진혁');await Jn.close()}
  const J=await open(E,'admin'); // 표 열 시험은 자료가 있는 대표 계정 (직원 사본은 대표 화면이 열려야 생김)
  await J.evaluate(()=>{location.hash="#projects"});await wait(1500);
  const vis=async()=>J.evaluate(()=>[...document.querySelectorAll('.tablebox thead th')].filter(th=>getComputedStyle(th).display!=="none").map(th=>th.innerText.trim()));
  let th=await vis();ok('2 휴대폰 프로젝트: 중요한 열만',th.length<=5,th.join(','));
- const navVis=await J.evaluate(()=>[...document.querySelectorAll('#nav>a')].filter(a=>getComputedStyle(a).display!=="none").length);ok('2 휴대폰 메뉴: 중요한 메뉴만',navVis<=9,'보이는 메뉴 '+navVis);
+ const navVis=await J.evaluate(()=>[...document.querySelectorAll('#nav>a')].filter(a=>getComputedStyle(a).display!=="none").length);ok('2 휴대폰 메뉴: 중요한 메뉴만',navVis<=10/* v0.99-54: 전체 일정 */,'보이는 메뉴 '+navVis);
  await J.screenshot({path:OUT+'/mob_projects.png'});
  const over=await J.evaluate(()=>document.documentElement.scrollWidth-innerWidth);ok('2 휴대폰 가로 넘침 없음',over<=2,'넘침 '+over+'px');
  await J.tap('#pcvBtn');await wait(800);th=await vis();const thAll=await J.evaluate(()=>document.querySelectorAll('.tablebox thead th').length);ok('2 전체 보기 → 모든 열',th.length===thAll&&thAll>5,th.join(','));
