@@ -34,7 +34,7 @@ const plain=h=>String(h||"").replace(/<style[\s\S]*?<\/style>/g,'').replace(/<[^
 
  const A=await open('admin',14000);
  ok('페이지 시각 고정: 한국 2026-12-01 07:30 (UTC 11-30 22:30)',await A.evaluate(()=>new Date().toISOString().slice(0,15))==='2026-11-30T22:3',await A.evaluate(()=>new Date().toISOString()));
- ok('버전: APP_VER 맨 앞 v0.99-55 · 뒤에 v0.99-54 설명 그대로',/const APP_VER="v0\.99-55 \(결재 날짜 한국 날짜[^"]*· v0\.99-54 \(다음 지시 2026-11-28 v11·v12 합침/.test(HTML));
+ ok('버전: APP_VER 에 v0.99-55 설명 · 뒤에 v0.99-54 설명 그대로 (앞에 더 새 판이 붙어도 됨)',/const APP_VER="(v0\.99-\d+ \([^"]*?\) · )?v0\.99-55 \(결재 날짜 한국 날짜[^"]*· v0\.99-54 \(다음 지시 2026-11-28 v11·v12 합침/.test(HTML));
 
  // ── 새 서류: 한국 아침에 승인 ──
  await openAp(A,'n1');await A.locator('[data-decide="승인"]').first().click();await wait(1500);
