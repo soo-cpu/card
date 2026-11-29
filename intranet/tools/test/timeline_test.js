@@ -209,6 +209,7 @@ const R=[];const ok=(n,v,x)=>{R.push(!!v);console.log(v?'통과':'실패',n,x===
   if(process.env.OUT)await JM.screenshot({path:path.join(process.env.OUT,'timeline_390.png')}).catch(()=>{})}
  if(process.env.OUT){await A.evaluate(()=>{const b=document.getElementById('tlBox');b&&b.scrollIntoView()});await A.screenshot({path:path.join(process.env.OUT,'timeline_pc.png')}).catch(()=>{})}
 
+ for(const c of b.contexts())await c.close().catch(()=>{}); // 앞 칸(가~라) 화면을 닫아 메모리를 비움 — 다른 시험과 같이 돌 때 화면이 죽지 않게
  // ===== 바) 검토 반려 고침 (2026-11-28 v11-fix2): 타임라인 말하기 ↔ 퇴근 일지 말하기 · '남기기' 이름 · 업무 보고 사진·견적 차수 줄 · 합계 안내 =====
  {const SEED2=Object.assign({},SEED,{
    "reports/r1":{d:D(-2),who:"정진혁",createdBy:"u_jjh",ppno:"P-2611-901",work:"욕실 방수",files:[{id:"as_r1",name:"r1.jpg",type:"image/jpeg"},{id:"as_r2",name:"r2.jpg",type:"image/jpeg"},{id:"as_r3",name:"r3.jpg",type:"image/jpeg"}],createdAt:noon(-2),updatedAt:noon(-2)},

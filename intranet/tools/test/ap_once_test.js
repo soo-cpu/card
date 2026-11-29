@@ -41,7 +41,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
  const paperBoxes=html=>{const m=html.replace(/<style[\s\S]*?<\/style>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');return m};
 
  const A=await open('admin',14000);
- ok('버전 v0.99-52',/APP_VER="v0\.99-52 \(대표 지시 2026-11-28 대표 결재 한 번에/.test(HTML));
+ ok('버전 v0.99-52 이상 · ‘대표 결재 한 번에’ 설명 남음 (v11 묶음과 합친 v0.99-58 도 통과)',/const APP_VER="v0\.99-(5[2-9]|[6-9]\d) \(/.test(HTML)&&/(APP_VER="v0\.99-52 \(|v0\.99-52 결재: \()대표 지시 2026-11-28 대표 결재 한 번에/.test(HTML));
  let d0=await D();const BEFORE=JSON.parse(JSON.stringify(d0));
 
  // ───────── ⑦ 직원 화면 (대표가 승인하기 전, 대표 칸 차례인 문서) ─────────
@@ -85,6 +85,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
  ok('② 현장 기안 최종 승인 → 프로젝트 원가 반영 정확히 한 줄 (금액 그대로)',d['approvals/a2'].status==='승인'&&post.length===1&&post[0].amt===777000&&!!d['approvals/a2'].pcSynced,{post,st:d['approvals/a2'].status,sync:d['approvals/a2'].pcSynced});
  ok('② 휴가 최종 승인 → 연차 캘린더 정확히 한 건',d['approvals/a6'].status==='승인'&&cal.length===1&&/연차 · 정진혁/.test(d[cal[0]].title),cal.map(k=>d[k]));
  ok('② 승인 알림(기안자에게 최종 승인) 문서당 한 건 · ‘결재 차례’ 알림은 새로 생기지 않음',['a1','a2','a6'].every(id=>Object.values(d).filter(x=>x&&x.apId===id&&x.kind==='결재 최종 승인').length===1)&&!Object.values(d).some(x=>x&&x.kind==='결재 차례'&&['a1','a2','a6','a9'].includes(x.apId)));
+
+ // ───────── v11 묶음과 맞물림 (2026-11-28 v11-fix2): 한 번에 승인된 결재가 E 대표 현황판 '결재 대기 (형 차례)'와 B 타임라인 결재 줄에 맞게 ─────────
+ {const v=await A.evaluate(()=>{const c=window.__hfT.ceoCount(),ids=[];Object.values(c.parts||{}).forEach(B=>((B.ap&&B.ap.L)||[]).forEach(x=>ids.push(x.id)));const n=Object.values(c.parts||{}).reduce((t,B)=>t+((B.ap&&B.ap.n)||0),0);
+   const tl=(window.__hfT.tlAps('p1')||[]).find(e=>e.ap==='a2');return {ids,n,tl:tl?{st:tl.st,text:tl.text}:null}});
+  ok('v11-E: 한 번에 승인된 문서(a1·a2·a6·a9 · history 에 once)는 대표 현황판 ‘결재 대기 (형 차례)’에서 빠짐 · 아직 대표 차례인 a3·a4·a5·a8 은 남음 · 검토 차례 a7 은 없음',!['a1','a2','a6','a9','a7'].some(i=>v.ids.includes(i))&&['a3','a4','a5','a8'].every(i=>v.ids.includes(i))&&v.n===v.ids.length,v);
+  ok('v11-B: 타임라인 결재 줄(현장 기안 a2)은 상태 ‘승인’ 한 줄 · ‘대결’·누른 계정 글자 없음',!!v.tl&&v.tl.st==='승인'&&/승인/.test(v.tl.text)&&!/대결|pressedBy|u_boss|한 번에/.test(v.tl.text),v.tl)}
 
  // ───────── ③ 최윤수만 승인된 대기 문서 ─────────
  await openAp(A,'a3');s=await sheetInfo(A);await press(A,'승인');d=await D();a=d['approvals/a3'];

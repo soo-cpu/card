@@ -36,7 +36,7 @@ const USERS={admin:{id:"u_boss",name:"최윤수",email:"boss@test",isOwner:true}
  try{await J.evaluate(()=>{location.hash="#projects"});await wait(1500);
    const row=J.locator('tr[data-open]').filter({hasText:'시험 현장'}).first();await row.click({timeout:5000});await wait(1200);
    const inp=J.locator('[data-k="work"]').first();await inp.fill('욕실+주방 (정진혁 수정)');
-   const sv=J.locator('.sheet button').filter({hasText:/^저장/}).first();await sv.click({timeout:5000});await wait(2500);
+   const sv=J.locator('#saveSheet');/* 창 '저장'만 정확히 (타임라인 '남기기'와 헷갈리지 않게 · 2026-11-28) */await sv.click({timeout:5000});await wait(2500);
  }catch(e){console.log('2 UI edit err',e.message.split('\n')[0])}
  d=await D();console.log('2 work p1.work',(d['work/all/projects/p1']||{}).work,'by',(d['work/all/projects/p1']||{}).__by,'| original',d['projects/p1'].work,'| mine',(d['mine/u_jjh/projects/p1']||{}).work);
  console.log('2 denied',await J.evaluate(()=>window.__mockDenied));

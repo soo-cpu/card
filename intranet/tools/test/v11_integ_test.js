@@ -119,6 +119,6 @@ const P1X={"projects/p1":Object.assign({},SEED["projects/p1"],{custCode:"C-901",
 
  // ───────── 5. 그대로 둘 것 ─────────
  ok('5 SPEC_FIELD_LIVE=false 기본값 그대로 (현장소통 보내기 스위치 꺼짐)',/const SPEC_FIELD_LIVE=false;/.test(HTML)&&(await A.evaluate(()=>window.__hfT.spCan().live))===false);
- ok('5 버전 표시 v0.99-56 그대로 · 맨 앞 설명도 그대로(D 프로젝트 손익)',/APP_VER\s*=\s*"v0\.99-56 \(다음 지시 2026-11-28 v11 · D 프로젝트 손익 한 장/.test(HTML),(HTML.match(/APP_VER\s*=\s*"[^"]{0,60}/)||[''])[0]);
+ ok('5 버전 표시 v0.99-58 그대로 (v11 묶음 + 라이브 ‘대표 결재 한 번에’ 합침) · D 프로젝트 손익 설명도 남음',/APP_VER\s*=\s*"v0\.99-58 \(다음 지시 2026-11-28 v11 묶음 A~E/.test(HTML)&&/v0\.99-56 \(다음 지시 2026-11-28 v11 · D 프로젝트 손익 한 장/.test(HTML),(HTML.match(/APP_VER\s*=\s*"[^"]{0,60}/)||[''])[0]);
  ok('공통: 화면 오류 없음',errs.length===0,errs);ok('공통: alert·confirm·prompt 창 없음',dialogs.length===0,dialogs);
  await b.close();console.log(`결과: 통과 ${R.filter(Boolean).length} / 실패 ${R.filter(x=>!x).length}`);process.exit(R.every(Boolean)?0:1)})().catch(e=>{console.error(e);process.exit(1)});

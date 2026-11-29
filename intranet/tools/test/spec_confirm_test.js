@@ -154,6 +154,9 @@ async function part1(b){
   x=await box(B);ok('고객 확인 2: ‘고객 확인 새로 고침’ → 날짜가 화면에 (2026-11-29 14:32)',/2026-11-29 14:32/.test(x.cust)&&/확인했어요/.test(x.cust),x.cust);
   await B.locator('#spBox [data-spseen]').click();await wait(1500);
   d=await D();ok('고객 확인 3: 기록 줄 ‘고객 확인’ 은 한 번만 (다시 눌러도 겹치지 않음 · 다른 프로젝트 것은 안 섞임)',specDocs(d).map(k=>d[k]).filter(o=>o.act==='고객 확인').length===1);
+  {const L=specDocs(d).map(k=>Object.assign({key:k},d[k])),cs=L.find(o=>o.act==='고객 확인'),vdoc=cs&&cs.vid?d['work/all/spec/'+cs.vid]:null;
+   ok('고객 확인 3-1: ‘고객 확인’ 줄에도 버전 문서 이름(vid) · 그 문서는 같은 프로젝트의 v3 올림',!!cs&&!!vdoc&&vdoc.k==='ver'&&vdoc.pid===cs.pid&&Number(vdoc.ver)===3&&Number(cs.ver)===3,cs);
+   const cf=L.filter(o=>(o.act==='확정'||o.act==='확정 취소')&&!/sa_forged|sa_future/.test(o.key));ok('고객 확인 3-2: 화면이 쓴 확정·확정 취소 줄도 모두 vid (그 버전 문서가 있음 · 시험이 억지로 넣은 가짜 줄 2개는 뺌)',cf.length>0&&cf.every(o=>o.vid&&d['work/all/spec/'+o.vid]&&d['work/all/spec/'+o.vid].k==='ver'),cf.map(o=>[o.act,o.ver,o.vid]))}
   await wait(1200);sum=await A.evaluate(()=>window.v11SpecSummary());
   ok('요약 2: v11SpecSummary — 확정본 v3 · 고객 확인 날짜 · 확정 뒤 바뀜 false',sum.length===1&&sum[0].ver===3&&sum[0].custSeenAt==='2026-11-29 14:32'&&sum[0].changedAfterConfirm===false&&sum[0].confirmedBy==='정진혁',JSON.stringify(sum));
   const keys=sum[0]?Object.keys(sum[0]):[];ok('요약 3: 약속한 칸 이름 (pid·name·part·ver·confirmedBy·confirmedAt·custSeenAt·changedAfterConfirm)',['pid','name','part','ver','confirmedBy','confirmedAt','custSeenAt','changedAfterConfirm'].every(k=>keys.includes(k)),keys.join());

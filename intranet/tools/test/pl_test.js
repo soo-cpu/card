@@ -124,6 +124,8 @@ const EXP=[["pF",8000000,0,6400000,0,8000000,null,20.0,true],["pB",20000000,1300
  ok('5 채진아: #pl 이 열리고 6줄',rc.length===6&&/프로젝트 손익/.test(await C.locator('#view h1').innerText()),rc.length);
  await go(A,'#pl',600);await plain(A);r=await rows(A);
  ok('5 채진아 화면의 모든 줄·모든 칸이 대표 화면과 글자까지 같음 (기존 사본 mine·pcost 로 같은 함수가 셈)',JSON.stringify(rc)===JSON.stringify(r),[rc.map(x=>x.c.join('|')).join(' / ').slice(0,300)]);
+ {const sy=await C.evaluate(()=>{const e=document.getElementById('plSync');return e?e.innerText:''}),sa=await A.evaluate(()=>!!document.getElementById('plSync'));
+  ok('5 채진아(대표 아닌 화면)에는 ‘대표 화면이 마지막으로 맞춘 시각’ 한 줄 (시각 또는 ‘아직 없음’) · 대표 화면에는 없음',/대표 화면이 마지막으로 맞춘 시각\s*(\d{1,2}:\d{2}|.*\d{1,2}:\d{2}|아직 없음)/.test(sy)&&!sa,[sy,sa])}
  {const t=await C.locator('#view').innerText();ok('5 채진아 손익 화면에 성과금·성과급·실적 구분 글자와 값 없음',!/성과|perf|7,777,777|7777777|순수 인테리어|제외:/i.test(t)&&!/성과|perf|7777777|순수 인테리어/i.test(await C.evaluate(()=>window.__hfT.plView())))}
  await C.locator('[data-plprint]').click();await wait(800);{const h=await printed(C);ok('5 채진아 출력물: 6줄 · 성과금 글자·값 없음 · 새 창 0',(h.match(/<tr class=/g)||[]).length===6&&!/성과|perf|bonus|7,777,777|순수 인테리어|제외:/i.test(h)&&(await C.evaluate(()=>window.__opened||0))===0)}
  await C.locator('.pl-t tr[data-plrow="pE"] .pl-name').click();await wait(1800);
@@ -154,6 +156,8 @@ const EXP=[["pF",8000000,0,6400000,0,8000000,null,20.0,true],["pB",20000000,1300
   ok('7 390px: 페이지 가로 넘침 없음',g.doc<=g.win&&g.body<=g.win,g);
   ok('7 390px: 표는 상자 안에서만 옆으로 밀림 · 프로젝트 열 고정(sticky)',g.box[0]>g.box[1]&&g.pos==='sticky',g);
   ok('7 390px: 요약 카드가 화면 안 · 고르는 칸 높이 40px 이상',g.cardR<=g.win&&g.sel.every(h=>h>=40),g);
+  {const hs=await P.evaluate(()=>[...document.querySelectorAll('.pl-f select,.pl-f .btn,.pl-f [data-costplain],[data-plprint]')].map(e=>[e.dataset.plprint!==undefined?'출력':e.dataset.costplain!==undefined?'숫자로 보기':e.tagName==='SELECT'?'고르기':(e.innerText||'').trim().slice(0,10),Math.round(e.getBoundingClientRect().height)]));
+   ok('7 390px: 고르기 칸·‘숫자로 보기’·‘출력·PDF’ 단추 높이 44px 이상',hs.length>=5&&hs.some(x=>x[0]==='출력')&&hs.some(x=>x[0]==='숫자로 보기')&&hs.every(x=>x[1]>=44),hs)}
   await P.evaluate(()=>{document.querySelector('.pl-box').scrollLeft=400});await wait(300);
   const s2=await P.evaluate(()=>{const td=document.querySelector('.pl-t tbody td').getBoundingClientRect(),bx=document.querySelector('.pl-box').getBoundingClientRect();return [Math.round(td.left-bx.left),document.documentElement.scrollWidth<=innerWidth]});
   ok('7 390px: 표를 옆으로 밀어도 프로젝트 열은 왼쪽에 그대로',Math.abs(s2[0])<=2&&s2[1],s2);await M.ctx.close()}
@@ -162,6 +166,22 @@ const EXP=[["pF",8000000,0,6400000,0,8000000,null,20.0,true],["pB",20000000,1300
  ok('8 목표가 없으면 기준 28',(await A.evaluate(()=>window.__hfT.plMin()))===28);
  {const G=await world({"config/goal":{year:2027,margin:30,months:[]}});const P=await G.open('admin',9000,'http://hf.test/#pl');await wait(600);const rr=await rows(P);
   ok('8 2027 마진율 목표가 30% 로 들어와 있으면 기준 30 → 딱 28.0% 인 pC 도 빨간 줄 · 카드 ‘기준 30% 밑 3건’',(await P.evaluate(()=>window.__hfT.plMin()))===30&&rr.find(x=>x.id==='pC').low&&/30% 밑/.test(await P.locator('.pl-card.low span').last().innerText())&&/3건/.test(await P.locator('.pl-card.low strong').last().innerText()),rr.filter(x=>x.low).map(x=>x.id));await G.ctx.close()}
+
+ // ───────── 10. 검토 권고 (v11-fix2): 반올림 전 값으로 기준 밑 판정 · 계약 금액 없음 따로 ─────────
+ //  pH 주거·시공 계약 1,000만 · 실행 720.4만 → 참값 27.96% (표시 28.0%) → 기준 밑 / pI 주거·계약 계약 금액 없음 · 실행 300만 → ‘계약 금액 없음’ (‘원가 없음’ 아님)
+ {const X={"projects/pH":P("P-2701-918","러머빌라 도배",{stage:"시공",contractAmt:10000000,cdate:"2027-02-01"}),"ppriv/pH":PC([L("도배",10000000,7204000,1)]),
+   "projects/pI":P("P-2701-919","버서주택 창호",{stage:"계약",contractAmt:"",cdate:"2027-02-02"}),"ppriv/pI":PC([L("창호",3000000,3000000,1)])};
+  const G=await world(X);const P2=await G.open('admin',10000,'http://hf.test/#pl');await wait(600);await plain(P2);const rr=await rows(P2),h=rr.find(x=>x.id==='pH'),i=rr.find(x=>x.id==='pI');
+  const T=await P2.evaluate(()=>{const r=window.__hfT.pl().rows;return {h:r.find(x=>x.id==='pH'),i:r.find(x=>x.id==='pI')}});
+  ok('10 참값 27.96%(표시 28.0%)인 pH 는 빨간 줄 + 예상 마진율 칸 ‘28.0%’ 와 ‘기준 밑’',!!h&&h.low&&/^28\.0%/.test(h.c[7])&&/기준 밑/.test(h.c[7])&&/기준 밑/.test(h.c[0]),h&&h.c);
+  ok('10 pI: 계약 금액이 없는데 원가가 있으면 ‘계약 금액 없음’ 표시 (‘원가 없음’ 아님) · 빨강 아님 · 마진율 —',!!i&&/계약 금액 없음/.test(i.c[0])&&!/원가 없음/.test(i.c[0])&&!i.low&&i.c[7]==='—'&&i.c[8]==='—',i&&i.c);
+  const cards=await P2.evaluate(()=>[...document.querySelectorAll('.pl-card')].map(c=>c.innerText.replace(/\s+/g,' ')));
+  ok('10 요약 카드: ‘원가 없음 1건 · 계약 금액 없음 1건’ 따로 셈 · 기준 28% 밑 3건 (pF·pB·pH — 딱 28% pC 는 아님)',/원가 없음 1건/.test(cards[0])&&/계약 금액 없음 1건/.test(cards[0])&&/8건/.test(cards[0])&&/28% 밑 3건/.test(cards[4]),cards);
+  await P2.locator('[data-plprint]').click();await wait(900);const ph=await printed(P2);
+  ok('10 출력물에도 pH ‘28.0% (기준 밑)’ · pI ‘[계약 금액 없음]’',/28\.0% \(기준 밑\)/.test(ph)&&/\[계약 금액 없음\]/.test(ph),ph.length);
+  const lowOf=(()=>{try{const src=(HTML.match(/const plLowOf=[^\n;]*;/)||[''])[0];const f=new Function(src+'return plLowOf;')();return [f(10000000,7205000,28),f(10000000,7200000,28),f(10000000,7199000,28),f(0,500,28)]}catch(e){return String(e)}})(); // 화면 코드의 판정 줄을 그대로 떼어 와서 셈
+  ok('10 판정 함수: 27.95% → 기준 밑 · 딱 28% → 아님 · 28.01% → 아님 · 계약 0원 → 아님',JSON.stringify(lowOf)==='[true,false,false,false]',lowOf);
+  await G.ctx.close()}
 
  // ───────── 9. 코드 점검 ─────────
  ok('9 화면 오류·브라우저 대화상자 0',!errs.length&&!dialogs.length,errs.slice(0,3).join(' | ')+dialogs.join(','));

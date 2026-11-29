@@ -97,6 +97,13 @@ const MONEY=/\d[\d,]*\s*(원|만원|억)|33,000,000|110,000,000|33000000|계약 
  await A.locator('.sa-row[data-sarow="p1"] .sa-bar[data-proc="타일"]').click();await wait(1200);ok('1 막대를 누르면 그 프로젝트(p1)가 열림',await sheetId(A)==='projects|p1',await sheetId(A));
  ok('1 열린 프로젝트 창에 공정표 칸이 있음',await A.evaluate(()=>[...document.querySelectorAll('#layer h4')].some(e=>/공정표/.test(e.textContent))));
 
+ // 해 넘김: 주간 막대 기간이 다음 해로 넘어가면 끝 날짜에도 연도
+ {await A.evaluate(()=>window.__hfT.closeSheet());await wait(400);await go(A,'#schedall',900);if(await A.locator('[data-sa="view"][data-v="week"]').count())await A.locator('[data-sa="view"][data-v="week"]').click();await wait(300);const seen=[];
+  for(let i=0;i<8;i++){const t=await A.evaluate(()=>(document.getElementById('saRng')||{}).innerText||'');seen.push(t);if(/^\d{4}년 12월/.test(t)&&/~ \d{4}년 1월/.test(t))break;await A.locator('[data-sa="next"]').click();await wait(300)}
+  const last=seen[seen.length-1],same=seen.filter(t=>{const m=t.match(/^(\d{4})년 (\d+)월/);return m&&m[2]!=='12'});
+  ok('1 해 넘김 기간: ‘2026년 12월 N일 ~ 2027년 1월 N일’ (끝 날짜에 연도) · 같은 해 안에서는 끝 연도 생략',/^2026년 12월 \d+일 ~ 2027년 1월 \d+일$/.test(last)&&same.every(t=>!/~ \d{4}년/.test(t)),seen);
+  await A.locator('[data-sa="today"]').click();await wait(300)}
+
  // ───────── 2. 직원 · 휴대폰 390 (정진혁) — PC 와 같은 막대 화면 ─────────
  const Wm=await world({width:390,height:844});const A2=await Wm.open('admin',12000);for(let i=0;i<40&&!JSON.parse(await Wm.RAW())['work/all/projects/p8'];i++)await wait(1500);await wait(1500);await A2.close(); // 대표 화면이 한 번 열려 공용 작업 칸(직원이 보는 사본)을 채움
  const J=await Wm.open('jjh',9000);n=await navs(J);
@@ -107,6 +114,8 @@ const MONEY=/\d[\d,]*\s*(원|만원|억)|33,000,000|110,000,000|33000000|계약 
  g=await geo(J);ok('2 휴대폰도 같은 구조: 막대 화면(.sa-gantt) · 줄 6개 · 날짜 칸 28개 · 이름 열 고정 — 카드로 바뀌지 않음',g.gantt&&g.rows===6&&g.hd===28&&g.sticky==='sticky'&&g.bars>=6,g);
  ok('2 휴대폰: 페이지 가로 넘침 없음 · 일정 상자는 화면 안 · 상자 안에서만 가로 스크롤',g.sw<=g.iw+2&&g.boxR<=g.iw&&g.boxL>=0&&g.boxSW>g.boxCW,g);
  ok('2 휴대폰 기본 배율 75%',g.z==='0.75'&&g.zl==='75%',[g.z,g.zl]);
+ {const nh=await J.evaluate(()=>[...document.querySelectorAll('.sa-row[data-sarow]>.sa-name')].map(e=>Math.round(e.getBoundingClientRect().height*10)/10));
+  ok('2 휴대폰 75% 배율에서도 현장 이름 단추(누르면 프로젝트 열림) 높이 44px 이상 (화면에 보이는 크기)',nh.length===6&&nh.every(h=>h>=43.9),nh)}
  const hs=await J.evaluate(()=>[...document.querySelectorAll('.sa-tools .btn,.sa-tools select,.sa-seg button,.sa-none .btn')].map(e=>Math.round(e.getBoundingClientRect().height)));ok('2 휴대폰: 버튼·고르기 칸 높이 44px 이상',hs.length>=9&&hs.every(h=>h>=44),hs);
  const jb1=await bars(J,'p1');ok('2 직원 화면에도 늦은 공정(목공) 빨간 테두리 · 진행률(타일 40%)',jb1.some(x=>x.proc==='목공'&&x.late)&&jb1.some(x=>x.t==='타일 40%'),jb1);
  await J.screenshot({path:OUT+'/sched_all_390_week.png',fullPage:true});
@@ -120,6 +129,11 @@ const MONEY=/\d[\d,]*\s*(원|만원|억)|33,000,000|110,000,000|33000000|계약 
  await J.locator('[data-sa="view"][data-v="month"]').tap();await wait(400);const jm=await J.evaluate(T=>{const sc=document.getElementById('saScroll'),td=sc.querySelector(`.sa-cell[data-saday="${T}"]`);return {cells:sc.querySelectorAll('.sa-cell').length,chips:td?td.querySelectorAll('.sa-chip').length:0,more:td&&td.querySelector('.sa-more')?td.querySelector('.sa-more').innerText:null,sw:document.documentElement.scrollWidth,iw:innerWidth,boxSW:sc.scrollWidth,boxCW:sc.clientWidth,w:Math.round(sc.querySelector('.sa-cell').getBoundingClientRect().width)}},T);
  ok('2 휴대폰 한 달 달력도 PC 와 같은 표(7칸 × 주) · 오늘 칸 칩 3 + ‘+1’ · 상자 안 스크롤 · 페이지 넘침 없음',jm.cells%7===0&&jm.chips===3&&jm.more==='+1'&&jm.sw<=jm.iw+2&&jm.boxSW>jm.boxCW,jm);
  await J.screenshot({path:OUT+'/sched_all_390_month.png',fullPage:true});
+ {await J.emulateMedia({colorScheme:'dark'});await wait(300);const dk=await J.evaluate(T=>{const m=document.querySelector('#saScroll .sa-more');if(!m)return null;const t=document.createElement('span');t.style.color='var(--accent)';document.body.appendChild(t);const acc=getComputedStyle(t).color;t.style.color='var(--navy)';const nv=getComputedStyle(t).color;t.remove();
+   const lum=c=>{const v=(c.match(/[\d.]+/g)||[]).slice(0,3).map(Number).map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+   let el=m.parentElement,bg='rgba(0, 0, 0, 0)';while(el&&/rgba\(0, 0, 0, 0\)|transparent/.test(bg)){bg=getComputedStyle(el).backgroundColor;el=el.parentElement}const a=lum(getComputedStyle(m).color),c=lum(bg);
+   return {color:getComputedStyle(m).color,acc,nv,bg,ratio:Math.round((Math.max(a,c)+.05)/(Math.min(a,c)+.05)*10)/10}});
+  ok('2 다크 화면: 한 달 달력 ‘+N’ 글자는 var(--accent) 색 · 바탕과 대비 4.5 이상',!!dk&&dk.color===dk.acc&&dk.ratio>=4.5,dk);await J.emulateMedia({colorScheme:'light'});await wait(200)}
  await J.locator('[data-sa="view"][data-v="week"]').tap();await wait(400);
  const jt=await viewText(J);ok('2 직원 화면에 금액 글자 없음',!MONEY.test(jt),(jt.match(MONEY)||[])[0]);
  ok('2 직원: 읽기 전용 — 저장소 그대로(저장 요청 0) · 거절된 요청 0',jb===await Wm.RAW()&&(await J.evaluate(()=>window.__mockDenied.length))===0,await J.evaluate(()=>window.__mockDenied));
