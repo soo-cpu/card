@@ -1830,7 +1830,7 @@ const day=s=>s?String(s).slice(0,10):"";
 const nowISO=()=>new Date().toISOString();
 const todayStr=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 // 결재 서류 날짜 표시 (v0.99-55): 저장 값(UTC ISO)은 그대로 두고 표시만 한국 날짜(UTC+9). 이번 판 시각(AP_KST_FROM) 전 기록은 예전처럼 앞 10자 그대로(옛 출력과 같게). 날짜만 있는 값(2026-12-03)은 그대로.
-const AP_KST_FROM="2026-11-29T00:30:00.000Z";
+const AP_KST_FROM="2026-11-30T00:00:00.000Z";
 const apDay=x=>{const s=String(x||"");if(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(s)){const t=Date.parse(s);if(!isNaN(t)&&t>=Date.parse(AP_KST_FROM))return new Date(t+9*3600e3).toISOString().slice(0,10)}return s.slice(0,10)};
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const who=id=>id?(names[id]||(id===me.id?(me.name||"나"):"직원")):"—";
