@@ -28,7 +28,7 @@ const USERS={admin:{id:"u_boss",name:"최윤수",email:"boss@test",isOwner:true}
 const SID={jjh:"st_jjh",bom:"st_bom",cja:"st_cja"};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.push([v?"통과":"실패",n]);console.log(v?"통과":"실패",n,v?"":(x===undefined?"":JSON.stringify(x)))};
 (async()=>{const b=await chromium.launch();const errs=[];
- const ctx=await b.newContext({viewport:{width:1280,height:900},timezoneId:'Asia/Seoul'});await ctx.route('http://hf.test/**',r=>r.fulfill({contentType:'text/html',body:r.request().url().includes('seed')?'<html></html>':HTML}));await ctx.route(/fonts\.|cdnjs|jsdelivr|unpkg/,r=>r.abort());
+ const ctx=await b.newContext({viewport:{width:1280,height:900},timezoneId:'Asia/Seoul'});if(process.env.HF_NOW)await ctx.clock.install({time:new Date(process.env.HF_NOW)});/* v0.99-55: HF_NOW=2026-11-30T22:30:00Z 처럼 시각을 고정해 한국 아침(UTC 전날)에도 시험 */await ctx.route('http://hf.test/**',r=>r.fulfill({contentType:'text/html',body:r.request().url().includes('seed')?'<html></html>':HTML}));await ctx.route(/fonts\.|cdnjs|jsdelivr|unpkg/,r=>r.abort());
  const seed=await ctx.newPage();await seed.goto('http://hf.test/seed');await seed.evaluate(([s,r])=>{localStorage.setItem('mockdb',JSON.stringify(s));localStorage.setItem('mockrules',JSON.stringify(r))},[SEED,RULES]);
  const D=async()=>JSON.parse(await seed.evaluate(()=>localStorage.getItem('mockdb')));
  async function open(who,ms){const p=await ctx.newPage();p.on('pageerror',e=>errs.push(who+': '+e.message));p.on('dialog',d=>{errs.push(who+' 대화상자('+d.type()+') '+d.message().slice(0,40));d.dismiss()});await p.addInitScript(`window.__MOCKUSER=${JSON.stringify(USERS[who])};window.__MOCKEXACT=true;`+MOCK);await p.goto('http://hf.test/');await wait(ms||7000);return p}
@@ -68,7 +68,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
  ok('① 승인 한 번 → 상태 승인 · 두 칸(최윤수 결재·신혜현 최종결재) 승인 기록',a.status==='승인'&&a.history.length===3&&h1[0].name==='최윤수'&&h1[0].role==='결재'&&h1[1].name==='신혜현'&&h1[1].role==='최종결재'&&h1.every(h=>h.result==='승인'),a);
  ok('① 이력에 실제 누른 계정 남음 (by·pressedBy·once)',h1.every(h=>h.by==='u_boss'&&h.pressedBy==='최윤수'&&h.once===true),h1);
  ok('① 옛 기록(채진아 검토)·기안 칸 그대로',JSON.stringify(a.history[0])===JSON.stringify(BEFORE['approvals/a1'].history[0])&&a.createdBy==='u_jjh'&&a.createdAt===T1&&JSON.stringify(a.aline)===JSON.stringify(BEFORE['approvals/a1'].aline));
- await openAp(A,'a1');s=await sheetInfo(A);const pp=paperBoxes(s.paper);const md=new Date(Date.now()+9*3600e3).toISOString().slice(5,10).replace('-',' / ');
+ await openAp(A,'a1');s=await sheetInfo(A);const pp=paperBoxes(s.paper);const md=new Date((await A.evaluate(()=>Date.now()))+9*3600e3).toISOString().slice(5,10).replace(/^0/,'').replace(/-0?/,' / '); // 한국 날짜 (v0.99-55: 페이지 시각 기준 · 회사 양식은 앞 0 없이)
  ok('① 결재란(회사 양식 = 출력 양식): 채진아·최윤수·신혜현 이름 + 승인 날짜',/채진아/.test(pp)&&/최윤수/.test(pp)&&/신혜현/.test(pp)&&pp.split(md).length>=3&&/최윤수 신혜현/.test(pp),pp.slice(0,300));
  ok('① 화면·양식 어디에도 ‘대결’·누른 계정 표시 없음',!/대결|pressedBy|한 번에 승인|u_boss/.test(s.paper)&&!/대결/.test(s.text)&&!/대결/.test(await text(A)));
  ok('① 승인 뒤 승인·반려 버튼 없음 (또 누를 수 없음)',s.btn.length===0,s.btn);
