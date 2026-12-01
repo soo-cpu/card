@@ -200,12 +200,14 @@ def main():
     pmon = 12 if mon == 1 else mon - 1
     wb = openpyxl.load_workbook(xlsx, data_only=True)
     out = {}
+    # 오늘(한국 시간)보다 뒤 날짜는 건너뜀 (예: 12월 파일 안의 '2025.12.31일' 작년 시트가 2026-12-31로 읽히는 것 방지)
+    today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
     for sn in wb.sheetnames:
         mm = re.match(r"\s*(\d{1,2})\s*\.", sn)
         if not mm or int(mm.group(1)) not in (mon, pmon):
             continue
         d = sheet_date(sn, year - 1 if (mon == 1 and int(mm.group(1)) == 12) else year)
-        if not d or (since and d < since):
+        if not d or (since and d < since) or d > today:
             continue
         s = snap(wb[sn])
         s.update({"file": os.path.basename(xlsx), "sheet": sn})
