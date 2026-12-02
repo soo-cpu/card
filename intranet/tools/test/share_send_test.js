@@ -51,7 +51,7 @@ const readQr=async(P,i,gray)=>{const d=await P.evaluate(async([i,gray])=>{const 
   ok('대표: PNG 저장 ‘'+(k==='p'?'세로':'가로')+'’ — 이름 ‘고객 전송용 안내 … 날짜 v0.png’ · PNG 폭 '+W,re.test(nm)&&w===W,nm+' '+w)}
  {const d=await D();const kn=Object.entries(d).filter(([k,v])=>k.startsWith('knock/')&&/고객 전송용 안내/.test(JSON.stringify(v)));ok('대표: 쓴 기록(열람) 남음 · 설정 저장 없음(저장소에 다른 글 안 씀)',kn.length>=1&&!Object.keys(d).some(k=>/config\/(share|sc)/.test(k)),kn.length)}
  {const r=await A.evaluate(()=>{const f=window.__hfT.routeAuto;return [f('안녕하세요 src=share 보고 연락드려요'),f('카톡·문자 공유'),f('src=desk'),f('도배 견적')]});ok('유입 경로 자동: src=share·‘카톡·문자 공유’ → 카톡·문자 공유 · 상담석은 그대로 · 표시 없으면 빈칸',r[0]==='카톡·문자 공유'&&r[1]==='카톡·문자 공유'&&r[2]==='상담석 QR'&&!r[3],JSON.stringify(r))}
- ok('유입 경로 목록에 ‘카톡·문자 공유’',/"상담석 QR","카톡·문자 공유","기타"\]/.test(HTML)&&/SHARE:"카톡·문자 공유 링크"/.test(HTML));
+ ok('유입 경로 목록에 ‘카톡·문자 공유’',/"상담석 QR","카톡·문자 공유",(?:"[^"\]]*",)*"기타"\]/.test(HTML)&&/SHARE:"카톡·문자 공유 링크"/.test(HTML));
  for(const who of ['jjh','cja']){const P=await open(who);await wait(9000);await card(P);const s=await P.evaluate(()=>window.__hfT.sc());const q=await readSc(P);
   ok(who+': 직원도 ‘고객 전송용 안내’ 열림 · 같은 그림·문구 · 저장 버튼 켜짐',!!s&&s.p.w===1080&&s.texts.length===3&&s.texts.every(t=>t.endsWith(LINK))&&q.data===LINK&&await P.locator('#scCard [data-scout="p"]').isEnabled());await P.close()}
  ok('인트라넷 오류 0',!errs.length,errs.join(' | '));

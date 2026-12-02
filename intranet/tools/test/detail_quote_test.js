@@ -134,7 +134,7 @@ ok('5-4 규칙: 현관장 철거 3 · 콘센트 신설 3 + 스위치 증설 2 ·
   ok('대표 홈 원가 수정 대기: 500,000 → 450,000 이 코드(FSSSSS → EFSSSS) · 판매가 659,000 은 그대로',ht.includes('FSSSSS')&&ht.includes('EFSSSS')&&!ht.includes('450,000')&&ht.includes('659,000'),ht.replace(/\s+/g,' ').slice(0,160));
   await A.locator('#ctpend [data-costplain]').first().click();await wait(800);ht=await A.locator('#ctpend').innerText();ok('원가 수정 대기 ‘숫자로 보기’ → 450,000',ht.includes('450,000'));
   await A.locator('#ctpend [data-costplain]').first().click();await wait(600);
-  await A.evaluate(()=>{location.hash='#recv'});await wait(1500);let rt=await A.evaluate(()=>(document.querySelector('#view')||{}).innerText||'');
+  await A.evaluate(()=>{location.hash='#recv'});await wait(1500);/* v0.99-57: 미수금 메뉴 첫 탭은 프로젝트별 수금 · 엑셀 표는 ‘엑셀 미수금 표’ 탭 */await A.click('[data-artab="xl"]');await wait(800);let rt=await A.evaluate(()=>(document.querySelector('#view')||{}).innerText||'');
   ok('미수 화면: 실행가(원가) 31,234,500 → 코드 · 계약금 55,000,000·미수액 22,000,000 은 숫자 그대로',rt.includes(HF(31234500))&&!rt.includes('31,234,500')&&rt.includes('55,000,000')&&rt.includes('22,000,000'),rt.replace(/\s+/g,' ').slice(0,200));
   await A.locator('#view [data-costplain]').first().click();await wait(800);rt=await A.evaluate(()=>document.querySelector('#view').innerText);ok('미수 ‘숫자로 보기’ → 31,234,500',rt.includes('31,234,500'));
   await A.locator('#view [data-costplain]').first().click();await wait(500)}
