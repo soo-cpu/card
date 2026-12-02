@@ -3,6 +3,7 @@
 // 1 표기 차이(초등학교/초·(주)·공백) 2 자동 매칭·이름+금액·확인 필요 3 확인 필요에서 한 번 눌러 연결(누가·언제) 4 입금자명 별칭
 // 5 계산서 기록 + 잔금 0 → 자동 수금 완료 · 손으로 수금 완료·되돌리기 6 기한 지남 빨강·대표 알림 7 법적 절차 따로 · 알림 빠짐
 // 8 수금 이상(계약보다 많이 받음)은 대표 알림에만 9 채진아: 고칠 수 있음(내 칸 → 대표 화면이 합침) 10 정진혁·이봄이: 메뉴·칸 없음 · 써도 합쳐지지 않음 11 지운 것 없음
+// 16 재무 자료 오기 전: 불러오는 중·버튼 없음·저장 막힘 · 저장은 서버 최신 armeta 위에 · 저장 실패 안내·다시 시도 · 넘치는 기록은 보관 문서로 (검토 반려 v0.99-57)
 // 12 교문초와 같은 원인(수금 일정 없음·견적 금액≠계약 금액·적요 세.계) 13 엑셀 미수금 표 기준(줄 있음/없음) 14 같은 거래처 여러 현장·번지·계약 금액 빈 현장 15 ROUTES(입찰계약·수의계약)
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 const HTML=fs.readFileSync(process.argv[2]||path.join(__dirname,'../../index.html'),'utf8');const MOCK=fs.readFileSync(__dirname+'/mock.js','utf8');
@@ -156,6 +157,36 @@ let pass=0,fail=0;const ok=(t,c,x)=>{c?pass++:fail++;console.log((c?'통과':'�
   ok('10 직원(실무 팀)이 올린 것은 합치지 않음',!(M.pj['P-2611-902']||{}).done&&d['acct/u_jjh/arin/evilu_jjh'].merged!==true,JSON.stringify((M.pj['P-2611-902']||{}).done));
   const r3=await row(A,"P-2611-903");ok('5 대표 화면도 별빛 아파트 수금 완료(자동)',r3.ar==="수금 완료");
   const cp=d['acct/u_cja/fin/all']||{};ok('9 채진아 사본에 수금 기록(armeta) 들어감 · 정진혁 사본 없음',!!cp.armeta&&!d['acct/u_jjh/fin/all']||(d['acct/u_jjh/fin/all']||{}).revoked===true,Object.keys(cp).join(','))}
+ // 16 재무 자료(fin)가 늦게 오는 대표 화면
+ {const SLOW=`(()=>{const iv=setInterval(()=>{if(!window.claude||!window.claude.use)return;clearInterval(iv);const u=window.claude.use;window.claude.use=async n=>{const d=await u(n);if(n!=="db")return d;return {doc:p=>d.doc(p),collection:p=>{const c=d.collection(p);if(p!=="fin")return c;return Object.assign({},c,{onSnapshot:(cb,er)=>c.onSnapshot(s=>setTimeout(()=>cb(s),15000),er)})}}}},0)})();`;
+  const before=JSON.stringify((await D())['fin/armeta']);
+  const S=await ctx.newPage();S.on('pageerror',e=>errs.push('slow: '+e.message));S.on('dialog',d=>{dialogs.push('slow '+d.type());d.dismiss()});await S.addInitScript(`window.__MOCKUSER=${JSON.stringify(USERS.admin)};window.__SUBPOLL=1500;`+STUB+MOCK+SLOW);await S.goto('http://hf.test/');await wait(6000);
+  await S.evaluate(()=>{window.__hfT.open('projects','p1')});await wait(1200);
+  const w=await S.evaluate(()=>{const b=document.getElementById('arBox');return {wait:!!(b&&b.querySelector('[data-arwait]')),btn:b?b.querySelectorAll('[data-ara],[data-arf]').length:-1,t:b?b.innerText:''}});
+  ok('16 불러오기 전: 프로젝트 수금 칸은 ‘불러오는 중’만 · 고치는 버튼·칸 없음',w.wait&&w.btn===0&&!/미수|수금 완료|일부 수금/.test(w.t),JSON.stringify(w));
+  const r0=await S.evaluate(async()=>{const red=window.__hfT.ar.red().filter(x=>/^ar-/.test(x.k)).length;const ok=await window.__hfT.ar.act('done','P-2611-902',true);return {red,ok}});
+  ok('16 불러오기 전: 저장 막힘 · 대표 알림(수금) 계산 안 함',r0.ok===false&&r0.red===0,JSON.stringify(r0));
+  await S.evaluate(()=>{window.__hfT.closeSheet();location.hash='#recv'});await wait(800);
+  ok('16 불러오기 전: 미수금 메뉴도 ‘불러오는 중’만',/불러오는 중/.test(await view(S))&&!/프로젝트별 수금/.test(await view(S)));
+  ok('16 불러오기 전에는 fin/armeta 그대로 (덮어쓰지 않음)',JSON.stringify((await D())['fin/armeta'])===before);
+  await wait(17000);
+  await S.evaluate(()=>{window.__hfT.open('projects','p1')});await wait(1200);
+  ok('16 자료가 오면 수금 정보와 버튼이 보임',await S.locator('#arBox [data-ara="done"]').count()===1);
+  // 다른 화면에서 바뀐 armeta(서버) 위에 저장 — 이 화면의 FIN 은 아직 옛 값
+  const fr=await S.evaluate(async()=>{const d=JSON.parse(localStorage.getItem('mockdb'));const M=d['fin/armeta'];M.pj=M.pj||{};M.pj['P-2611-909']={alias:[{n:'다른 화면에서 추가',by:'u_boss',byName:'최윤수',at:new Date().toISOString()}],log:[]};localStorage.setItem('mockdb',JSON.stringify(d));return await window.__hfT.ar.act('alias','P-2611-908','이 화면에서 추가')});
+  {const M=(await D())['fin/armeta'];ok('16 저장 직전에 서버 최신 armeta 를 다시 읽어 합침 (다른 화면 것·이전 기록 모두 남음)',fr===true&&((M.pj['P-2611-909']||{}).alias||[]).length===1&&((M.pj['P-2611-908']||{}).alias||[]).some(x=>x.n==='이 화면에서 추가')&&!!(M.pj['P-2611-902']||{}).legal&&!!(M.link||{}).cf4,JSON.stringify(Object.keys(M.pj)))}
+  // 저장 실패 → 원인 안내 + 다시 시도
+  await S.evaluate(()=>{window.__MOCKFAIL={"fin/armeta":{code:"unavailable",message:"offline"}}});
+  const f1=await S.evaluate(()=>window.__hfT.ar.act('alias','P-2611-907','실패 뒤 다시'));
+  const sn=await S.evaluate(()=>{const b=document.getElementById('saveNote');return b?{t:b.innerText,retry:!!b.querySelector('[data-sn-retry]')}:null});
+  ok('16 저장 실패: 공통 실패 안내(saveNote) + ‘다시 시도’ 버튼',f1===false&&sn&&/저장하지 못했어요/.test(sn.t)&&sn.retry,JSON.stringify(sn));
+  await S.evaluate(()=>{window.__MOCKFAIL=null});await S.click('#saveNote [data-sn-retry]');await wait(1200);
+  ok('16 ‘다시 시도’ → 같은 한 일이 한 번 저장됨',(((await D())['fin/armeta'].pj['P-2611-907']||{}).alias||[]).filter(x=>x.n==='실패 뒤 다시').length===1);
+  // 넘치는 기록은 보관 문서로 (지우지 않음)
+  await S.evaluate(async()=>{for(let i=0;i<45;i++)await window.__hfT.ar.act('alias','P-2611-907','별칭'+i)});
+  {const d=await D(),M=d['fin/armeta'],log=(M.pj['P-2611-907']||{}).log||[];const ak=Object.keys(d).filter(k=>k.startsWith('fin/armeta-log-'));const arch=ak.flatMap(k=>d[k].items||[]).filter(x=>x.k==='log'&&x.no==='P-2611-907');
+   ok('16 바꾼 기록은 최근 40개만 armeta 에 · 넘친 것은 fin/armeta-log-YYYY-MM 보관 문서로 (합계 그대로)',log.length===40&&ak.length>=1&&/^fin\/armeta-log-\d{4}-\d\d/.test(ak[0])&&arch.length+log.length===46,JSON.stringify([log.length,ak,arch.length]))}
+  await S.close()}
  // 11 지운 것 없음
  {const d=await D();ok('11 원본 입금 줄·프로젝트·옛 연결 그대로',['cf1','cf2','cf3','cf4','cf5','cf6','cf7','cf8','cf9','cf10'].every(k=>JSON.stringify(d['fincf/'+k])===JSON.stringify(SEED['fincf/'+k]))&&['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11'].every(k=>d['projects/'+k]&&d['projects/'+k].contractAmt===SEED['projects/'+k].contractAmt&&JSON.stringify(d['projects/'+k].pays)===JSON.stringify(SEED['projects/'+k].pays))&&JSON.stringify(d['fin/recvlink'])===JSON.stringify(SEED['fin/recvlink'])&&JSON.stringify(d['quotes/q6'])===JSON.stringify(SEED['quotes/q6'])&&JSON.stringify(d['fin/cfsheet-2026-11'])===JSON.stringify(SEED['fin/cfsheet-2026-11']))}
  ok('15 ROUTES: "기타" 바로 앞에 "입찰계약","수의계약"',/const ROUTES=\[[^\]]*"소개 카드","입찰계약","수의계약","기타"\]/.test(HTML));
