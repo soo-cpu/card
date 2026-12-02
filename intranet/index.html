@@ -362,7 +362,7 @@ const STAGES=[["1-상담영업","1단계 · 상담·영업",1,11],["2-계약준�
 const STEP_NAMES=["문의 접수","고객 정보","상담카드","현장 정보","협의·상담 내용","실측 정보","견적 작성","디자인 상담","자재·마감재 선정","견적 상담","계약 / 미계약","계약서 작성","견적·디자인 확정","공정표·일정","착공 전 준비","협력업체·원가","수금 관리","현장 관리","변경·추가 공사","준공 검수","인수인계","사후관리 (A/S)","후기·포트폴리오","연고 고객 관리"];
 const RK=["현장 관리","영업·상담","디자인","경리","기타"];
 const PROC=["철거","설비·배관","전기","목공","창호","타일","도장","바닥","도배","주방·가구","조명·마감","청소"];
-const ROUTES=["간편견적","오늘의집","소개","매장방문","유튜브","인스타그램","블로그","전화","공사 안내문 QR","매장 QR","상담석 QR","카톡·문자 공유","소개 카드","기타"];
+const ROUTES=["간편견적","오늘의집","소개","매장방문","유튜브","인스타그램","블로그","전화","공사 안내문 QR","매장 QR","상담석 QR","카톡·문자 공유","소개 카드","입찰계약","수의계약","기타"];
 // 프로젝트 (다음 지시 2026-10-30 (2)): 번호 하나 P-YYMM-NNN 로 고객·견적·현장·결재·A/S를 묶음
 const P_STAGES=["신규 문의","문의","상담","디자인","견적","계약","시공","준공","사후관리","종료","미계약 종료"];
 // 업무 흐름 (대표 결정 2026-11-04 · 업무 흐름 개편안 v0): 고객 1명 = 프로젝트 카드 1개, 카드 안에서 6단계만 넘어감. 옛 단계 값은 가까운 단계로 읽음
@@ -740,7 +740,7 @@ const pcCan=p=>!!p&&(me.admin||isHrMgr(myStaff())||(PC_MGR_OK&&canCost()&&!!mySt
 const pcEdit=p=>!!p&&(me.admin||isHrMgr(myStaff())||(PC_MGR_OK&&canCost()&&!!myStaff()&&!!p.mgr&&p.mgr===myStaff().name));
 const PC_OPEN=["계약","시공","준공","사후관리","종료"];
 const pcPostSum=c=>(c&&c.post||[]).reduce((t,r)=>t+num(r.amt),0);
-function pcContract(p){const q=S.quotes.filter(x=>x.pno===p.no&&x.status==="계약").sort((a,b)=>String(b.d||b.createdAt||"").localeCompare(String(a.d||a.createdAt||"")))[0];if(q)return {amt:num(q.amount),src:"계약 견적 "+(q.qno||"")};if(num(p.contractAmt))return {amt:num(p.contractAmt),src:"프로젝트 계약 금액"};const lq=S.quotes.filter(x=>x.pno===p.no&&num(x.amount)).sort((a,b)=>String(b.d||b.createdAt||"").localeCompare(String(a.d||a.createdAt||"")))[0];return lq?{amt:num(lq.amount),src:"최근 견적 "+(lq.qno||"")+" (계약 전 · 견적 금액)"}:{amt:0,src:"계약 금액 없음 · 견적을 넣으면 자동으로 보여요"}}
+function pcContract(p){const q=S.quotes.filter(x=>x.pno===p.no&&x.status==="계약"&&num(x.amount)/* v0.99-57: 금액 0 인 계약 견적은 건너뜀 */).sort((a,b)=>String(b.d||b.createdAt||"").localeCompare(String(a.d||a.createdAt||"")))[0];if(q)return {amt:num(q.amount),src:"계약 견적 "+(q.qno||"")};if(num(p.contractAmt))return {amt:num(p.contractAmt),src:"프로젝트 계약 금액"};const lq=S.quotes.filter(x=>x.pno===p.no&&num(x.amount)).sort((a,b)=>String(b.d||b.createdAt||"").localeCompare(String(a.d||a.createdAt||"")))[0];return lq?{amt:num(lq.amount),src:"최근 견적 "+(lq.qno||"")+" (계약 전 · 견적 금액)"}:{amt:0,src:"계약 금액 없음 · 견적을 넣으면 자동으로 보여요"}}
 const pcSum=(c,f)=>(c&&c.lines||[]).reduce((t,l)=>t+num(f==="act"?(l.act!==""&&l.act!=null?l.act:l.est):l.est),0);
 function pcProcs(){const c=getCat();const L=[];if(c){const pi=c.cols.indexOf("proc");c.items.forEach(r=>{const v=r[pi];if(v&&!L.includes(v))L.push(v)})}PROC.forEach(v=>{if(!L.includes(v))L.push(v)});return L}
 function pcFromQuote(p){const qs=S.quotes.filter(x=>x.pno===p.no&&(x.items||[]).length).sort((a,b)=>String(b.d||b.createdAt||"").localeCompare(String(a.d||a.createdAt||""))),q=qs.find(x=>x.status==="계약")||qs[0];const c=getCatQ();if(!q||!c)return null;
@@ -3943,20 +3943,23 @@ function pjMoney(p){
 // 계약 금액 = 원가 관리와 같은 기준(계약 견적 → 프로젝트 계약 금액) · 받은 돈 = 수금 일정의 입금일 있는 줄 · 엑셀 미수금 = 최신 캐시플로우 시트 '미수금(물대+시공)' 중 이 프로젝트로 연결된 줄
 // 사후 원가 = 원가 관리 ② 사후 원가 합계(없으면 전자결재 공사 원가) · 마진 = 계약 금액 + A/S 유상 − 사후 원가 − A/S 비용
 const STL_ST=["준공","사후관리","종료"];
-function stlData(d){const K=pcContract(d),ca=num(K.amt),m=pjMoney(d),c=pcGet(d.id)||{},po=pcPostSum(c),post=po||m.build;
-  const paid=(d.pays||[]).filter(r=>r&&r.paid&&num(r.amt)),got=paid.reduce((t,r)=>t+num(r.amt),0);
+function stlData(d){let K=pcContract(d);if(num(d.contractAmt))K={amt:num(d.contractAmt),src:"프로젝트 계약 금액"};/* v0.99-57: 미수 계산은 프로젝트 계약 금액 먼저 (견적 금액과 차이로 미수가 남던 문제) */
+  const ca=num(K.amt),m=pjMoney(d),c=pcGet(d.id)||{},po=pcPostSum(c),post=po||m.build;
+  /* v0.99-57: 받은 돈 = 수금 확인(arRow)과 같은 계산 — 캐시플로우 연결 입금 → 없으면 수금 일정 입금일 → 경리 보고 (예전에는 수금 일정만 봐서 수금 끝난 현장도 전액 미수로 보였음) */
+  let R=null;try{R=arRow(d)}catch(e){}const paid=R?R.got:(d.pays||[]).filter(r=>r&&r.paid&&num(r.amt)).map(r=>({d:r.paid,amt:num(r.amt)})),got=paid.reduce((t,r)=>t+num(r.amt),0);
   let arD="",arL=0,arN=0;try{const A=arNow();if(A){arD=A.d;(A.ar.rows||[]).forEach(r=>{const l=arLink(r.name,r.mon);if(l.p&&l.p.id===d.id){arN++;arL+=num(r.left)}})}}catch(e){}
   const sale=ca+m.asRev,cost=post+m.asc,mg=sale-cost;
-  return {K,ca,m,po,post,paid,got,arD,arL,arN,sale,cost,mg,rate:sale?Math.round(mg/sale*1000)/10:null,left:ca?ca-got:0}}
+  const left=!ca?0:R&&R.ar==="수금 완료"?Math.min(0,ca-got):R&&R.basis==="엑셀"?R.left:ca-got;
+  return {K,ca,m,po,post,paid,got,arD,arL,arN,sale,cost,mg,rate:sale?Math.round(mg/sale*1000)/10:null,left,R,basis:R?R.basis:"입금"}}
 function stlRows(d,x,scr){const W=v=>scr?cw(v):won(v);return [["계약 금액 <span class=\"hint\">"+esc(x.K.src||"")+"</span>",won(x.ca)],
-  ["받은 돈 <span class=\"hint\">수금 일정 중 입금일 있는 줄 "+x.paid.length+"건</span>",won(x.got)],
-  ["안 받은 돈 (계약 − 받은 돈)",x.ca?won(x.left):"—"],
+  ["받은 돈 <span class=\"hint\">"+(x.paid.length?esc((x.R&&x.R.src)||"")+" "+x.paid.length+"건":"연결된 입금 없음")+"</span>",won(x.got)||"0원"],
+  ["안 받은 돈 <span class=\"hint\">"+(x.basis==="엑셀"?"엑셀 미수금 표 기준":x.basis==="엑셀 없음"?"엑셀 미수금 표에 없음 = 수금 완료":"계약 − 받은 돈")+(x.R&&x.R.done?" · 손으로 수금 완료":"")+"</span>",x.ca?(x.left<0?"더 받음 "+won(-x.left):won(x.left)||"0원"):"—"],
   ["엑셀 미수금 <span class=\"hint\">"+(x.arD?esc(x.arD)+" 캐시플로우 시트 · 연결 "+x.arN+"줄":"엑셀 표 없음")+"</span>",x.arN?won(x.arL):(x.arD?"없음 (연결된 줄 없음)":"—")],
   ["사후 원가 <span class=\"hint\">"+(x.po?"원가 관리 ② 사후 원가":"원가 관리 사후 원가가 비어 전자결재 공사 원가")+"</span>",W(x.post)],
   ["A/S 비용 · A/S 유상 매출",W(x.m.asc)+" · "+won(x.m.asRev)],
   ["<b>마진</b> <span class=\"hint\">계약 + A/S 유상 − 사후 원가 − A/S 비용</span>","<b>"+(!x.sale?"—":!x.cost?"— (원가 입력 전)":W(x.mg)+" · "+x.rate+"%")+"</b>"]]}
 function stlHTML(d){if(!STL_ST.includes(d.stage))return "";let x;try{x=stlData(d)}catch(e){return ""}
-  const warn=[];if(x.ca&&x.left>0)warn.push("수금 일정 기준 안 받은 돈이 남아 있어요");if(x.arN&&x.ca&&Math.abs(x.arL-x.left)>0)warn.push("수금 일정과 엑셀 미수금이 달라요 (고치지 말고 확인만)");if(!x.po)warn.push("원가 관리 사후 원가가 비어 있어요");
+  const warn=[];if(x.ca&&x.left>0)warn.push("안 받은 돈이 남아 있어요");((x.R&&x.R.note)||[]).forEach(n=>warn.push(n));if(!x.po)warn.push("원가 관리 사후 원가가 비어 있어요");
   return `<h4>현장 정산 요약</h4><div class="f wide"><div class="tablebox"><table><tbody>${stlRows(d,x,1).map(r=>`<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`).join("")}</tbody></table></div>${warn.length?`<p class="secnote" style="margin-top:6px">${warn.map(esc).join(" · ")}</p>`:""}<div class="chips" style="margin-top:6px"><button type="button" class="btn sm" data-stlprint="${esc(d.id)}">정산 요약 출력</button><span class="hint">화면·출력만 해요. 숫자는 각 화면(수금 일정·원가 관리·미수금)에서 가져와요.</span></div></div>`}
 function stlPrint(d){const x=stlData(d),R=stlRows(d,x).map(r=>[r[0].replace(/<span class="hint">/g,'<br><small>').replace(/<\/span>/g,"</small>"),r[1]]);
   const css="body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#111;font-size:12pt}h1{font-size:18pt;color:#203864;margin:0 0 4px}p{margin:0 0 10px;color:#555}table{width:100%;border-collapse:collapse}td{border:1px solid #9aa9bd;padding:8px 10px;vertical-align:top}td.n{text-align:right;white-space:nowrap;width:40%}tr:last-child td{background:#D1E3F3}small{color:#666;font-size:9pt}.ft{margin-top:16px;font-size:9pt;color:#777;text-align:center}";
@@ -4145,7 +4148,7 @@ function cell(r,[k,,t]){
   if(t==="bar"){const p=Math.max(0,Math.min(100,num(v)));return `<td><div class="bar"><i style="width:${p}%"></i></div><small class="muted">${p}%</small></td>`}
   if(t==="stage"){const s=stageOf(r);return `<td>${pill(s.stage[1].split(" · ")[1])}<br><small class="muted">${s.cur}. ${esc(STEP_NAMES[s.cur-1])}</small></td>`}
   if(t==="steps"){const d=(r.steps||[]).length;return `<td><div class="bar"><i style="width:${d/24*100}%"></i></div><small class="muted">${d}/24</small></td>`}
-  if(t==="unpaid"){const u=num(r.amt)-num(r.paid);return `<td class="num">${num(r.amt)?(u>0?`<span class="pill warn">${won(u)}</span>`:"완납"):"—"}</td>`}
+  if(t==="unpaid"){const cl=custLeft(r);if(cl)return `<td class="num">${cl.left>0?`<span class="pill warn">${won(cl.left)}</span>`:"완납"}<br><small class="muted">프로젝트 수금 확인 기준</small></td>`;const u=num(r.amt)-num(r.paid);return `<td class="num">${num(r.amt)?(u>0?`<span class="pill warn">${won(u)}</span>`:"완납"):"—"}</td>`}
   const s=String(v??"");return `<td>${esc(s.length>40?s.slice(0,40)+"…":s)}</td>`;
 }
 
@@ -4236,7 +4239,7 @@ function renderHome(){
   const mine=S.approvals.filter(x=>canDecide(x));
   const live=S.sites.filter(x=>x.status==="공사 중");
   const cust=S.customers.filter(x=>(x.status||"진행중")==="진행중");
-  const unpaid=S.customers.reduce((a,c)=>a+Math.max(0,num(c.amt)-num(c.paid)),0);
+  const unpaid=S.customers.reduce((a,c)=>{const cl=custLeft(c);return a+(cl?cl.left:Math.max(0,num(c.amt)-num(c.paid)))},0);
   const asOpen=S.as.filter(x=>x.status!=="완료");
   const notices=sorted("notices").sort((a,b)=>(b.pin?1:0)-(a.pin?1:0));
   const CHK=checks();
@@ -4349,7 +4352,7 @@ async function fcSave(id,extra){const d=Object.assign(fcCur(id),extra||{},{updat
 // 받은 금액 = 캐시플로우 연결 입금 합계 (연결 입금이 하나도 없는 프로젝트는 예전처럼 수금 일정 입금일 + 경리 보고 입금)
 let rvShowAll=false;
 const rvLinks=()=>me.admin?((FIN.recvlink||{}).map||{}):((FVIEW||{}).rlink||{});
-const rvProjects=()=>S.projects.filter(p=>p.stage!=="미계약 종료"&&(num(p.contractAmt)||(p.pays||[]).length));
+const rvProjects=()=>S.projects.filter(p=>p&&p.stage!=="미계약 종료"&&(num(p.contractAmt)||(p.pays||[]).length||PC_OPEN.includes(p.stage)));/* v0.99-57: 계약 금액이 빈 계약 이후 프로젝트도 입금 후보 (빠지면 같은 거래처 다른 현장에 잘못 붙음) */
 // ===== 수금 자동 확인 (다음 지시 2026-12-02 v1 B·C · v0.99-57) =====
 // 저장: 대표 fin/armeta = {pj:{[프로젝트 번호]:{alias,tax,done,legal,log}}, link:{[입금 줄 id]:{no,by,byName,at,hist}}, seen:{[한 일 id]:1}}
 //   · 지우는 것 없음: 별칭·계산서는 ‘안 씀’ 표시만(off), 연결·완료·법적 절차는 바꿀 때 옛 값을 hist 에 남김
@@ -4390,15 +4393,16 @@ async function arMerge(){if(!me.admin||!db||!finReady||PV)return;const okU=new S
   const M=JSON.parse(JSON.stringify(FIN.armeta||{}));todo.sort((x,y)=>String(x[1].at).localeCompare(String(y[1].at))).forEach(([u,a])=>arApply(M,a));M.updatedAt=nowISO();M.updatedBy=me.id;
   await db.collection("fin").doc("armeta").set(M);FIN.armeta=M;arMC=null;for(const [u,a] of todo){const o=Object.assign({},a);delete o.merged;await db.collection("acct/"+u+"/arin").doc(a.id).set(Object.assign(o,{merged:true,mergedAt:nowISO()}))}}
 // 이름 맞추기: 공백·(주)·주식회사·괄호 안 글·초등학교/초 같은 표기 차이를 없앰
-const arNorm=s=>String(s||"").toLowerCase().replace(/\(\s*(주|유|재|사)\s*\)|㈜|㈔|㈕|주식회사|유한회사|재단법인|사단법인/g,"").replace(/\(.*?\)|\[.*?\]/g,"").replace(/초등학교/g,"초").replace(/중학교/g,"중").replace(/고등학교/g,"고").replace(/[\s·.,\-_\/'"~:;()\[\]]/g,"");
+const arNorm=s=>String(s||"").toLowerCase().replace(/\(\s*(주|유|재|사)\s*\)|㈜|㈔|㈕|주식회사|유한회사|재단법인|사단법인/g,"").replace(/초등학교/g,"초").replace(/중학교/g,"중").replace(/고등학교/g,"고").replace(/[\s·.,\-_\/'"~:;()\[\]]/g,"");
 const rvKey=arNorm;
 // 흔한 낱말은 이름으로 안 봄 (여러 현장에 다 들어가는 말)
 const AR_STOP=new Set(["아파트","리모델링","인테리어","공사","현장","시공","철거","욕실","화장실","주방","거실","전체","부분","보수","교체","개선","설치","납품","단독","주택","빌라","오피스텔","상가","사무실","학교","교육청","교육지원청","계약금","중도금","잔금","착수금","입금","공사대금","주식회사"]);
 const arAliases=p=>(((arMeta().pj||{})[p.no]||{}).alias||[]).filter(x=>!x.off).map(x=>x.n);
-function rvNames(p){const strong=[],weak=[];const add=(a,v)=>{const k=arNorm(v);if(k.length>=2&&!AR_STOP.has(k))a.push(k)};
-  add(strong,p.title);add(strong,p.custName||((S.customers.find(x=>x.code===p.custCode)||{}).name));arAliases(p).forEach(n=>add(strong,n));
-  String(p.title||"").split(/[\s·,\/\-()]+/).forEach(t=>{const k=arNorm(t);if((k.length>=3||/[초중고]$/.test(k)&&k.length>=2)&&!AR_STOP.has(k)&&!/^\d+$/.test(k))weak.push(k)});
-  return {strong:[...new Set(strong)],weak:[...new Set(weak.filter(k=>!strong.includes(k)))]}}
+function rvNames(p){const strong=[],toks=[];const add=(a,v)=>{const k=arNorm(v);if(k.length>=2&&!AR_STOP.has(k))a.push(k)};
+  add(strong,p.title);const cust=arNorm(p.custName||((S.customers.find(x=>x.code===p.custCode)||{}).name));add(strong,p.custName||((S.customers.find(x=>x.code===p.custCode)||{}).name));const al=[];arAliases(p).forEach(n=>add(al,n));al.forEach(k=>strong.push(k));
+  /* 현장명·주소 낱말 (번지·호수 172-16 같은 숫자 낱말 포함 · 엑셀 미수금 표 연결 arLink 와 같은 방식) */
+  arToks(p.title).concat(arToks(p.addr)).forEach(t=>{const k=/\d/.test(t)?t:arNorm(t);if(k.length<2||AR_STOP.has(arNorm(t))||strong.includes(k))return;if(!/\d/.test(k)&&k.length<3&&!/[초중고]$/.test(k))return;toks.push(k)});
+  return {strong:[...new Set(strong)],cust:cust.length>=2&&!AR_STOP.has(cust)?cust:"",alias:al,toks:[...new Set(toks)]}}
 let rvCache=null,rvSig="";
 // 입금 줄 → 프로젝트: ① 손으로 연결/제외(새 기록 → 옛 recvlink) ② 입금 줄의 프로젝트 번호 ③ 이름 점수(현장명·고객명·입금자명 별칭 = 강하게, 현장명 낱말 = 흔할수록 약하게)
 //   1등이 하나뿐이면 자동 연결 · 1등이 여럿이면 금액(수금 일정·계약 금액과 같은 금액)으로 하나가 되면 연결 · 아니면 ‘확인 필요’
@@ -4408,14 +4412,20 @@ function rvMatch(){const cf=(finData().cf||[]).filter(e=>e&&e.io==="입금"&&!e.
   const sig=cf.length+"|"+P.map(p=>p.no+(p.title||"")+(p.custName||"")+(p.inq||"")+(p.contractAmt||"")+(p.pays||[]).map(r=>r.amt).join()).join().length+"|"+JSON.stringify(L).length+"|"+arMVer+"|"+(cf[cf.length-1]||{}).id+"|"+cf.reduce((t,e)=>t+num(e.amt),0);if(rvCache&&rvSig===sig)return rvCache;
   const byNo={},un=[],skip=[],chk=[];P.forEach(p=>byNo[p.no]=[]);
   const NM=P.map(p=>({p,n:rvNames(p),amts:new Set([num(p.contractAmt)].concat((p.pays||[]).map(r=>num(r.amt))).filter(v=>v>0))}));
-  const df={};NM.forEach(x=>x.n.weak.forEach(k=>df[k]=(df[k]||0)+1));
+  const df={},cdf={};NM.forEach(x=>{x.n.toks.forEach(k=>df[k]=(df[k]||0)+1);if(x.n.cust)cdf[x.n.cust]=(cdf[x.n.cust]||0)+1});
+  const hasTok=(raw,txt,k)=>/\d/.test(k)?new RegExp("(^|[^0-9-])"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^0-9-])").test(raw):txt.includes(k);
   cf.forEach(e=>{const nl=(AM.link||{})[e.id],man=nl?nl.no:L[e.id];if(man==="제외"){skip.push(Object.assign({},e,{lk:nl||null}));return}
     if(man&&byNo[man]){byNo[man].push(Object.assign({},e,{how:"손으로 연결",lk:nl||null}));return}
     const pn=String(e.pno||"").trim().slice(0,10);if(pn&&byNo[pn]){byNo[pn].push(Object.assign({},e,{how:"프로젝트 번호"}));return}
-    const txt=arNorm((e.who||"")+" "+(e.memo||"")),amt=num(e.amt);
-    const sc=NM.filter(x=>!x.p.inq||e.d>=String(x.p.inq).slice(0,10)).map(x=>{let v=0;x.n.strong.forEach(k=>{if(txt.includes(k))v+=10});x.n.weak.forEach(k=>{if(txt.includes(k))v+=3/df[k]});return {x,v}}).filter(o=>o.v>=1.5).sort((a,b)=>b.v-a.v);
-    if(sc.length){const top=sc.filter(o=>o.v===sc[0].v);if(top.length===1){byNo[top[0].x.p.no].push(Object.assign({},e,{how:sc[0].v>=10?"이름":"현장명 낱말"}));return}
-      const am=top.filter(o=>o.x.amts.has(amt));if(am.length===1){byNo[am[0].x.p.no].push(Object.assign({},e,{how:"이름+금액"}));return}
+    const raw=String((e.who||"")+" "+(e.memo||"")).toLowerCase().replace(/\s+/g," "),txt=arNorm(raw),amt=num(e.amt);
+    const sc=NM.filter(x=>!x.p.inq||e.d>=String(x.p.inq).slice(0,10)).map(x=>{let v=0,other=0,dig=0,word=0;x.n.strong.forEach(k=>{if(txt.includes(k)){v+=10;if(k!==x.n.cust)other++}});
+      x.n.toks.forEach(k=>{if(hasTok(raw,txt,k)){const w=k.length/df[k]*(/\d/.test(k)?2:1);if(/\d/.test(k))dig+=w;else word+=w}});
+      /* 숫자 낱말(번지)은 다른 이름·낱말도 맞을 때만 셈 (금액·날짜 숫자와 우연히 겹치는 것 막기) */v+=word+((v>0||word>0)?dig:0);if(word>0||dig>0&&v>0)other++;return {x,v,other}}).filter(o=>o.v>=1.5).sort((a,b)=>b.v-a.v);
+    if(sc.length){const top=sc.filter(o=>Math.abs(o.v-sc[0].v)<1e-9);const am=top.filter(o=>o.x.amts.has(amt));
+      if(top.length===1){const o=top[0];/* 거래처 이름만 맞고 그 거래처 현장이 여러 곳이면 자동 연결하지 않음 (예: 같은 업체의 다른 현장 입금) */
+        if(!o.other&&o.x.n.cust&&cdf[o.x.n.cust]>1&&!am.length){chk.push(Object.assign({},e,{why:"거래처 이름만 맞음 (같은 거래처 현장 "+cdf[o.x.n.cust]+"곳)",cands:NM.filter(y=>y.n.cust===o.x.n.cust&&(!y.p.inq||e.d>=String(y.p.inq).slice(0,10))).map(y=>y.p.no)}));return}
+        byNo[o.x.p.no].push(Object.assign({},e,{how:o.v>=10?(o.other?"이름":"거래처 이름"):"현장명·주소 낱말"}));return}
+      if(am.length===1){byNo[am[0].x.p.no].push(Object.assign({},e,{how:"이름+금액"}));return}
       chk.push(Object.assign({},e,{why:"이름이 맞는 프로젝트가 "+top.length+"곳",cands:top.map(o=>o.x.p.no)}));return}
     const am=amt>=100000?NM.filter(x=>x.amts.has(amt)&&(!x.p.inq||e.d>=String(x.p.inq).slice(0,10))):[];
     if(am.length&&am.length<=5){chk.push(Object.assign({},e,{why:"이름은 못 찾고 금액만 같음",cands:am.map(x=>x.p.no)}));return}
@@ -4426,25 +4436,50 @@ function rvMatch(){const cf=(finData().cf||[]).filter(e=>e&&e.io==="입금"&&!e.
 function recvRows(p){const m=(rvMatch().byNo[p.no]||[]);if(m.length)return m.map(e=>({d:e.d,amt:num(e.amt),step:"",src:"캐시플로우",who:e.who||"",memo:e.memo||"",how:e.how,id:e.id,lk:e.lk||null}));
   const out=[];const paidSteps=new Set();(p.pays||[]).forEach(r=>{if(r.paid){out.push({d:r.paid,amt:num(r.got)||num(r.amt),step:r.step,src:"수금 일정"});paidSteps.add(r.step)}});
   Object.values(ACCT).flat().forEach(a=>(a.ins||[]).forEach(x=>{if(String(x.pno||"").trim()===p.no&&!paidSteps.has(x.step))out.push({d:a.d,amt:num(x.amt),step:x.step||"",src:"경리 보고"})}));return out}
-const AR_ST=["미수","일부 수금","수금 완료"];
+const AR_ST=["미수","일부 수금","수금 완료"],AR_GRACE=30;
+// 고객 미수 칸·홈 타일 (v0.99-57): 고객 카드 amt−paid 대신 연결된 프로젝트의 수금 확인(arRow) 남은 잔금 합 — 재무를 보는 사람만 · 프로젝트가 없으면 예전 값 그대로 (고객 카드 숫자는 고치지 않음)
+function custLeft(c){if(!c||!c.code||!(me.admin||canMoney()))return null;const ps=S.projects.filter(p=>p.custCode===c.code&&p.stage!=="미계약 종료");if(!ps.length)return null;let left=0,n=0;
+  for(const p of ps){let r=null;try{r=arRow(p)}catch(e){}if(r&&r.total>0){n++;left+=r.left}}return n?{left,n}:null}
+// 캐시플로우 적요의 ‘MM/DD일 세.계’(세금계산서 발행일)·‘현.영’(현금영수증) 읽기 — 인트라넷에 계산서 발행 자료가 따로 없어서 (원인 조사 2026-12-02 8절)
+function arTaxFromMemo(x){const m=String(x.memo||"").match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*일?\s*(세\s*\.?\s*계|현\s*\.?\s*영)/);if(!m)return null;
+  const y0=Number(String(x.d).slice(0,4)),mo=Number(m[1]),dd=Number(m[2]);if(!(mo>=1&&mo<=12&&dd>=1&&dd<=31))return null;const y=mo>Number(String(x.d).slice(5,7))+1?y0-1:y0;
+  return {id:"cf:"+(x.id||""),d:y+"-"+String(mo).padStart(2,"0")+"-"+String(dd).padStart(2,"0"),amt:"",kind:/현/.test(m[3])?"현금영수증":"세금계산서",cf:x.id||"",cfd:x.d,cfAmt:x.amt,auto:true,src:"캐시플로우 적요"}}
+// 최신 엑셀 미수금 표(arNow)에서 프로젝트마다 연결된 줄 (한 번만 계산해 둠)
+let arXC=null,arXSig="";
+function arXL(){let A=null;try{A=arNow()}catch(e){}if(!A)return {d:"",m:{}};const sig=A.d+"|"+(A.ar.rows||[]).length+"|"+S.projects.length+"|"+arMVer+"|"+S.projects.map(p=>(p.title||"")+(p.addr||"")).join("").length;if(arXC&&arXSig===sig)return arXC;
+  const m={};(A.ar.rows||[]).forEach(r=>{let l=null;try{l=arLink(r.name,r.mon)}catch(e){}if(!l||!l.p)return;const o=m[l.p.id]=m[l.p.id]||{n:0,left:0,rows:[]};o.n++;o.left+=num(r.left);o.rows.push(r)});arXC={d:A.d,m};arXSig=sig;return arXC}
+const arLegalOn=(pm,p)=>!!(pm.legal&&pm.legal.on)||(!(pm.legal)&&/법적|소송|공정위|지급명령/.test(String((PRIVP[p.id]||{}).recvState||"")));
 // 프로젝트 한 곳의 수금 계산 (불러올 때마다 다시 계산 · 저장하지 않음)
+//   계약 금액 = 프로젝트 계약 금액(contractAmt) 먼저 (견적 금액과 다를 수 있음)
+//   남은 잔금 근거: ① 최신 엑셀 미수금 표에 이 프로젝트 줄이 있으면 그 남은 금액 합 (대표 지시 2026-11-10 ‘미수금 = 엑셀 표’)
+//     ② 줄이 없고 준공·사후관리·종료(또는 입금이 계약 금액만큼 됨)면 0 = 수금 완료 (엑셀 미수금 표에 없음)
+//     ③ 엑셀 표가 없거나 진행 중이면 계약 금액 − 캐시플로우 연결 입금
 function arRow(p,T){T=T||todayStr();const pm=(arMeta().pj||{})[p.no]||{};const got=recvRows(p).sort((a,b)=>String(a.d).localeCompare(String(b.d)));const gotSum=got.reduce((t,x)=>t+x.amt,0);
   const plan=(p.pays||[]).filter(r=>num(r.amt)||r.step);const total=num(p.contractAmt)||plan.reduce((t,r)=>t+num(r.amt),0);
-  const done=!!(pm.done&&pm.done.on),legal=!!(pm.legal&&pm.legal.on);
+  const done=!!(pm.done&&pm.done.on),legal=arLegalOn(pm,p);
   // 단계별: 받은 돈을 날짜순으로 계약금 → 착수금 → 중도금 → 잔금 순서로 채움 (받은 날짜 = 그 단계를 채운 마지막 입금일)
   const steps=plan.map(r=>({step:r.step,amt:num(r.amt),due:r.due||"",paid:r.paid||"",g:0,d:"",src:[]}));let over=0;
   got.forEach((x,i)=>{let a=x.amt;for(const s of steps){if(a<=0)break;const room=s.amt-s.g;if(room<=0)continue;const t=Math.min(room,a);s.g+=t;a-=t;s.d=x.d;s.src.push(i)}if(a>0)over+=a});
-  steps.forEach(s=>{s.left=Math.max(s.amt-s.g,0);s.late=!done&&s.left>0&&s.due&&s.due<T?Math.round((Date.parse(T)-Date.parse(s.due))/864e5):0});
-  const tax=(pm.tax||[]).filter(x=>!x.off),taxSum=tax.reduce((t,x)=>t+num(x.amt),0),taxOk=tax.length>0&&(!taxSum||!total||taxSum>=total);
+  const taxMan=(pm.tax||[]).filter(x=>!x.off),taxAuto=got.filter(x=>x.src==="캐시플로우").map(arTaxFromMemo).filter(Boolean);
+  const tax=taxMan.concat(taxAuto.filter(a=>!taxMan.some(m=>m.d===a.d))),taxSum=taxMan.reduce((t,x)=>t+num(x.amt),0),taxOk=tax.length>0&&(!taxSum||!total||taxSum>=total);
   const leftRaw=total-gotSum,paidOk=total>0&&leftRaw<=0;
-  const ar=done?"수금 완료":(paidOk&&taxOk?"수금 완료":gotSum>0?"일부 수금":"미수");
-  const odd=[];if(total>0&&leftRaw<0)odd.push("계약 금액보다 "+won(-leftRaw)+" 더 받음");if(!total&&gotSum>0)odd.push("계약 금액 없이 입금 "+won(gotSum));
+  const X=arXL(),xr=X.m[p.id]||null;let basis="입금",left=Math.max(leftRaw,0),xlNone=false;
+  if(xr){basis="엑셀";left=Math.max(xr.left,0)}else if(X.d&&total>0&&(STL_ST.includes(p.stage)||paidOk)){basis="엑셀 없음";left=0;xlNone=true}
+  const ok=done||(left<=0&&total>0&&((paidOk&&taxOk)||xlNone||(xr&&xr.left<=0&&gotSum>0)));
+  const ar=ok?"수금 완료":(gotSum>0||(xr&&total>0&&xr.left<total))?"일부 수금":"미수";
+  // 수금 일정이 없으면 잔금 기한 = 준공일 + AR_GRACE일 (준공 이후 단계만 · 기본값, 수금 일정을 적으면 그 날짜를 씀)
+  if(!steps.length&&!ok&&left>0&&STL_ST.includes(p.stage)&&/^\d{4}-\d\d-\d\d/.test(String(p.end||"")))steps.push({step:"잔금 (준공 + "+AR_GRACE+"일)",amt:left,due:new Date(Date.parse(String(p.end).slice(0,10))+AR_GRACE*864e5).toISOString().slice(0,10),paid:"",g:0,d:"",src:[],auto:true});
+  steps.forEach(s=>{s.left=s.auto?s.amt:Math.max(s.amt-s.g,0);s.late=!ok&&s.left>0&&s.due&&s.due<T?Math.round((Date.parse(T)-Date.parse(s.due))/864e5):0});
+  // 이상한 값 (대표 알림에만): 계약 금액보다 많이 받음 · 엑셀 남은 금액이 음수
+  const odd=[];if(total>0&&leftRaw<0)odd.push("계약 금액보다 "+won(-leftRaw)+" 더 받음");if(xr&&xr.left<0)odd.push("엑셀 미수금 표 남은 금액이 음수 ("+won(xr.left)+")");
+  const note=[];if(!total&&gotSum>0)note.push("계약 금액 없이 입금 "+won(gotSum));if(xr&&!ok&&Math.abs(Math.max(leftRaw,0)-xr.left)>0&&gotSum>0)note.push("캐시플로우 입금 기준 남은 돈("+won(Math.max(leftRaw,0))+")과 엑셀 미수금("+won(xr.left)+")이 달라요 · 숫자는 고치지 않음");
   const planSum=plan.reduce((t,r)=>t+num(r.amt),0);
   const last=got.length?got[got.length-1].d:"",since=last?Math.max(0,Math.round((Date.parse(T)-Date.parse(String(last).slice(0,10)))/864e5)):null;
   const bal=steps.find(s=>/잔금/.test(s.step||""))||steps[steps.length-1]||null;
-  return {p,pm,steps,total,got,gotSum,left:Math.max(leftRaw,0),leftRaw,rate:total?Math.round(gotSum/total*1000)/10:null,last,since,src:got.length?got[0].src:"",
+  const recv=basis==="입금"?gotSum:Math.max(total-left,0);
+  return {p,pm,steps,total,got,gotSum,left:ok?0:left,leftRaw,basis,xl:xr,xlD:X.d,xlNone,rate:total?Math.round(Math.min(ok?total:recv,total)/total*1000)/10:null,last,since,src:got.length?got[0].src:"",
     late:Math.max(0,...steps.map(s=>s.late)),lateDue:(steps.filter(s=>s.late).map(s=>s.due).sort()[0])||"",balDue:bal?bal.due:"",
-    tax,taxSum,taxOk,paidOk,done,manual:done,legal,ar,odd,planGap:plan.length&&total&&planSum!==total?planSum-total:0,over,state:(PRIVP[p.id]||{}).recvState||""}}
+    tax,taxMan,taxAuto,taxSum,taxOk,paidOk,done,manual:done,legal,ar,odd,note,planGap:plan.length&&total&&planSum!==total?planSum-total:0,over,state:(PRIVP[p.id]||{}).recvState||""}}
 function recvList(){const T=todayStr();return rvProjects().map(p=>arRow(p,T)).filter(r=>(!r.done&&(r.left>0||r.late))||rvShowAll)}
 // 미수금 = 캐시플로우 엑셀 그날 시트 오른쪽 아래 '미수금(물대+시공)' 표 그대로 (대표 지시 2026-11-10 수정)
 // 자료: 매일 19시 자동 작업(tools/cf_sheet.py)이 18시 마감 시트의 표를 fin/cfsheet-YYYY-MM 날짜마다 ar 칸에 넣음 → 이 화면은 읽기만
@@ -4496,7 +4531,7 @@ function renderRecv(){if(!(me.admin||canMoney()))return `<div class="empty">대�
   const open=R.filter(r=>!r.done&&r.left>0),late=open.filter(r=>r.late&&!r.legal),legal=R.filter(r=>r.legal&&!r.done);
   const head=`<div class="head"><div><h1>미수금</h1><p>${me.admin?"대표":"대표·채진아"} · 캐시플로우 입금 줄을 거래처·현장명·고객명·입금자명(별칭)·금액으로 프로젝트에 자동 연결 · 화면을 열 때마다(19시 자금일보 반영 뒤 포함) 다시 계산${arCanEdit()?"":" · 보기만"}</p></div></div>`;
   const tile=(t,v,s,c)=>`<div class="tile ${c||""}"><span>${t}</span><strong>${v}</strong><small>${s||""}</small></div>`;
-  const tiles=`<section class="card"><div class="tiles">${tile("남은 잔금 합계",won(open.reduce((t,r)=>t+r.left,0))||"0원",open.length+"곳 · 수금 일정·캐시플로우 기준","alert")}${tile("기한 지남",late.length+"곳",late.length?won(late.reduce((t,r)=>t+r.left,0)):"없음",late.length?"alert":"")}${tile("법적 절차",legal.length+"곳",legal.length?won(legal.reduce((t,r)=>t+r.left,0)):"없음")}${tile("확인 필요 입금",M.chk.length+"건","이름·금액이 애매한 입금",M.chk.length?"alert":"")}</div>
+  const tiles=`<section class="card"><div class="tiles">${tile("남은 잔금 합계",won(open.reduce((t,r)=>t+r.left,0))||"0원",open.length+"곳 · 엑셀 미수금 표·캐시플로우 기준","alert")}${tile("기한 지남",late.length+"곳",late.length?won(late.reduce((t,r)=>t+r.left,0)):"없음",late.length?"alert":"")}${tile("법적 절차",legal.length+"곳",legal.length?won(legal.reduce((t,r)=>t+r.left,0)):"없음")}${tile("확인 필요 입금",M.chk.length+"건","이름·금액이 애매한 입금",M.chk.length?"alert":"")}</div>
    <div class="chips" style="margin-top:8px" role="group" aria-label="보기 고르기">${[["pj","프로젝트별 수금"],["chk","확인 필요 "+M.chk.length],["xl","엑셀 미수금 표"]].map(([k,t])=>`<button type="button" class="chip" data-artab="${k}" aria-pressed="${arTab===k}">${esc(t)}</button>`).join("")}</div></section>`;
   if(arTab==="xl")return head+tiles+renderRecvXL();
   if(arTab==="chk")return head+tiles+arChkHTML(M)+`<div class="foot">ⓒ HOME FURNISHING CO. all rights reserved.</div>`;
@@ -4505,7 +4540,7 @@ function renderRecv(){if(!(me.admin||canMoney()))return `<div class="empty">대�
   const row=r=>`<tr${r.late&&!r.legal&&!r.done?' class="rw-bad"':""}><td><button type="button" class="btn sm" data-open="projects" data-id="${esc(r.p.id)}">${esc(r.p.no)}</button> ${esc(r.p.title||"")} ${arLegalPill(r)}</td><td>${arPill(r)}${r.paidOk&&!r.taxOk&&!r.done?'<br><small class="muted">입금 끝 · 계산서 기록 없음</small>':""}</td><td class="num">${won(r.total)}</td><td class="num">${won(r.gotSum)}</td><td class="num"><b${r.late&&!r.done?' style="color:#C00000"':""}>${r.done?"0원":won(r.left)||"0원"}</b></td><td class="num">${r.rate===null?"—":r.rate+"%"}</td><td>${esc(day(r.last)||"—")}</td><td class="num">${r.since===null?"—":r.since+"일"}</td><td>${r.late&&!r.done?`<span class="pill bad">${esc(r.lateDue)} · ${r.late}일 지남</span>`:esc(r.balDue||"—")}</td><td>${r.tax.length?`<span class="pill ok">발행 ${r.tax.length}건</span>`:'<span class="muted">기록 없음</span>'}</td></tr>`;
   const table=list=>`<div class="tablebox"><table><thead><tr><th>프로젝트</th><th>상태</th><th class="num">계약 금액</th><th class="num">받은 돈</th><th class="num">남은 잔금</th><th class="num">수금률</th><th>마지막 입금일</th><th class="num">경과 일수</th><th>잔금 기한</th><th>계산서</th></tr></thead><tbody>${list.map(row).join("")||'<tr><td colspan="10" class="muted">해당하는 프로젝트가 없어요</td></tr>'}</tbody></table></div>`;
   return head+tiles+`<section class="card"><div class="chips" style="margin:0 0 6px" role="group" aria-label="거르기">${["미수","기한 지남","법적 절차","수금 완료","전체"].map(k=>`<button type="button" class="chip" data-arfilt="${k}" aria-pressed="${arFilt===k}">${k}</button>`).join("")}</div>${table(L)}
-   <p class="hint">받은 돈 = 이 프로젝트로 연결된 캐시플로우 입금 (연결된 입금이 하나도 없으면 수금 일정의 입금일 줄). 계산서 기록과 입금(잔금 0)이 모두 되면 자동으로 ‘수금 완료’예요. 기한은 수금 일정의 단계별 날짜예요. 법적 절차 표시가 켜진 곳은 ‘미수’에서 빼고 ‘법적 절차’에 따로 모아요.</p></section>
+   <p class="hint">받은 돈 = 이 프로젝트로 연결된 캐시플로우 입금 (연결된 입금이 하나도 없으면 수금 일정의 입금일 줄). 남은 잔금 = 최신 엑셀 미수금 표에 이 프로젝트 줄이 있으면 그 금액, 준공 이후인데 표에 없으면 0 (수금 완료), 그 밖에는 계약 금액 − 받은 돈. 계산서 발행(캐시플로우 적요 ‘세.계’ 또는 직접 기록)과 입금(잔금 0)이 모두 되면 자동으로 ‘수금 완료’예요. 기한은 수금 일정의 단계별 날짜 (수금 일정이 없으면 준공일 + ${AR_GRACE}일). 법적 절차 표시가 켜진 곳은 ‘미수’에서 빼고 ‘법적 절차’에 따로 모아요.</p></section>
    ${arFilt==="미수"&&legal.length?`<section class="card"><h2>법적 절차 진행 중 ${legal.length}곳 <small class="muted">소송·공정위 등 · 대표 알림에서 빠짐</small></h2>${table(legal)}</section>`:""}<div class="foot">ⓒ HOME FURNISHING CO. all rights reserved.</div>`}
 function arChkHTML(M){const ed=arCanEdit(),AM=arMeta(),cfs=finData().cf||[];
   const line=(e,cands)=>`<tr><td>${esc(day(e.d))}</td><td>${esc(e.who||"")}<br><small class="muted">${esc(e.memo||"")}</small></td><td class="num">${won(e.amt)}</td><td>${e.why?`<small>${esc(e.why)}</small><br>`:""}${(cands||[]).map(no=>{const p=pjOf(no);return ed?`<button type="button" class="btn sm" data-arlink="${esc(e.id)}|${esc(no)}">${esc(no)} ${esc(p?String(p.title||"").slice(0,14):"")}에 연결</button>`:`<span class="pill">${esc(no)}</span>`}).join(" ")}</td>
@@ -4524,22 +4559,22 @@ function arBoxInner(p){let r;try{r=arRow(p)}catch(e){return '<p class="muted">�
   let post=0,mr=null;try{const x=stlData(p);post=x.post;mr=x.post&&x.sale?x.rate:null}catch(e){}
   const rs=arRestore[p.no];
   const tiles=`<div class="tablebox" style="margin:0"><table><tbody>
-    <tr><td>상태</td><td class="num">${arPill(r)} ${arLegalPill(r)} ${r.tax.length?`<span class="pill ok">계산서 발행 ${r.tax.length}건${r.taxSum?" · "+won(r.taxSum):""}</span>`:'<span class="pill">계산서 기록 없음</span>'}</td></tr>
+    <tr><td>상태</td><td class="num">${arPill(r)} ${arLegalPill(r)} ${r.tax.length?`<span class="pill ok">계산서 발행 ${r.tax.length}건${r.taxSum?" · "+won(r.taxSum):""} · ${esc(r.tax.map(x=>x.d).sort().slice(-1)[0]||"")}</span>`:'<span class="pill">계산서 기록 없음</span>'}</td></tr>
     <tr><td>계약 금액</td><td class="num">${won(r.total)}</td></tr>
     <tr><td>총 수금액 <span class="hint">${r.got.length}건 · ${esc(r.src||"입금 없음")}</span></td><td class="num">${r.got.length?`<button type="button" class="btn sm" data-arev="${esc(p.id)}" aria-expanded="${!!arEv[p.id]}">${won(r.gotSum)}</button>`:"0원"}</td></tr>
-    <tr><td>남은 잔금</td><td class="num"><b${r.late&&!r.done?' style="color:#C00000"':""}>${r.done?"0원 (손으로 완료)":won(r.left)||"0원"}</b></td></tr>
+    <tr><td>남은 잔금 <span class="hint">${r.done?"손으로 수금 완료":r.basis==="엑셀"?"엑셀 미수금 표("+esc(r.xlD)+") "+r.xl.n+"줄 기준":r.basis==="엑셀 없음"?"엑셀 미수금 표("+esc(r.xlD)+")에 줄 없음 = 수금 완료":"계약 금액 − 받은 돈"}</span></td><td class="num">${r.basis==="엑셀"&&!r.done?`<button type="button" class="btn sm" data-artabgo="xl"${r.late?' style="color:#C00000"':""}>${won(r.left)||"0원"}</button>`:`<b${r.late&&!r.done?' style="color:#C00000"':""}>${r.done?"0원 (손으로 완료)":won(r.left)||"0원"}</b>`}</td></tr>
     <tr><td>수금률</td><td class="num">${r.rate===null?"—":r.rate+"%"}</td></tr>
     <tr><td>계약 금액 · 수금액 · 사후 원가 · 마진율</td><td class="num">${won(r.total)} · ${won(r.gotSum)||"0원"} · ${post?cw(post):"원가 정보 없음"} · ${mr===null?"—":mr+"%"}</td></tr></tbody></table></div>`;
   const ev=arEv[p.id]?`<div class="tablebox" style="margin-top:6px"><table><thead><tr><th>날짜</th><th>입금자 · 내용</th><th class="num">금액</th><th>어떻게 연결</th><th></th></tr></thead><tbody>${r.got.map(x=>`<tr><td>${esc(day(x.d))}</td><td>${esc(x.who||x.step||"")}<br><small class="muted">${esc(x.memo||"")}</small></td><td class="num">${won(x.amt)}</td><td><small>${esc(x.how||x.src)}${x.lk&&x.lk.byName?" · "+esc(x.lk.byName)+" "+esc(kst(x.lk.at)):""}</small></td><td>${x.src==="캐시플로우"&&x.id?`<button type="button" class="btn sm" data-arcf="${esc(x.d)}">캐시플로우에서 보기</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:"";
   const steps=r.steps.length?`<div class="tablebox" style="margin-top:6px"><table><thead><tr><th>단계</th><th class="num">받을 금액</th><th class="num">받은 금액</th><th>받은 날짜</th><th>기한</th></tr></thead><tbody>${r.steps.map(s=>`<tr${s.late?' class="rw-bad"':""}><td>${esc(s.step||"")}</td><td class="num">${won(s.amt)}</td><td class="num">${s.g?`<button type="button" class="btn sm" data-arev="${esc(p.id)}">${won(s.g)}</button>`:"0원"}</td><td>${esc(day(s.d)||"—")}</td><td>${s.late?`<span class="pill bad">${esc(s.due)} · ${s.late}일 지남</span>`:esc(s.due||"—")}</td></tr>`).join("")}</tbody></table></div>`:`<p class="hint" style="margin:6px 0 0">수금 일정이 없어요 · 위 ‘수금 일정 자동’으로 만들거나 직접 적으면 단계별(계약금·중도금·잔금)로 나눠 보여요.</p>`;
-  const tax=`<div style="margin-top:8px"><b>세금계산서</b> <span class="hint">발행 기록이 따로 들어오는 자료가 없어 여기에 적어요</span>${r.tax.length||(r.pm.tax||[]).length?`<div class="tablebox" style="margin-top:4px"><table><tbody>${(r.pm.tax||[]).map(x=>`<tr${x.off?' class="muted"':""}><td>${esc(x.d||"")}</td><td class="num">${x.amt?won(x.amt):"금액 없음"}</td><td>${/^https?:\/\//.test(x.link||"")?`<a href="${esc(x.link)}" target="_blank" rel="noopener">근거 열기</a>`:esc(x.link||"")}${x.memo?" · "+esc(x.memo):""}</td><td><small class="muted">${esc(x.byName||"")} ${esc(kst(x.at))}${x.off?" · 안 씀 ("+esc(x.offBy||"")+")":""}</small></td><td>${ed&&!x.off?`<button type="button" class="btn sm" data-ara="taxOff" data-v="${esc(x.id)}">안 씀</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:""}
+  const tax=`<div style="margin-top:8px"><b>세금계산서</b> <span class="hint">캐시플로우 입금 적요의 ‘MM/DD일 세.계’는 자동으로 읽어요 · 그 밖의 발행은 여기에 적어요 (발행일·금액·근거 링크)</span>${r.tax.length||(r.pm.tax||[]).length?`<div class="tablebox" style="margin-top:4px"><table><tbody>${r.taxAuto.map(x=>`<tr><td>${esc(x.d)}</td><td class="num"><small class="muted">입금 ${won(x.cfAmt)}</small></td><td>${esc(x.kind)} · 캐시플로우 적요 자동</td><td></td><td><button type="button" class="btn sm" data-arcf="${esc(x.cfd)}">입금 줄 보기</button></td></tr>`).join("")}${(r.pm.tax||[]).map(x=>`<tr${x.off?' class="muted"':""}><td>${esc(x.d||"")}</td><td class="num">${x.amt?won(x.amt):"금액 없음"}</td><td>${/^https?:\/\//.test(x.link||"")?`<a href="${esc(x.link)}" target="_blank" rel="noopener">근거 열기</a>`:esc(x.link||"")}${x.memo?" · "+esc(x.memo):""}</td><td><small class="muted">${esc(x.byName||"")} ${esc(kst(x.at))}${x.off?" · 안 씀 ("+esc(x.offBy||"")+")":""}</small></td><td>${ed&&!x.off?`<button type="button" class="btn sm" data-ara="taxOff" data-v="${esc(x.id)}">안 씀</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:""}
     ${ed?`<div class="row" style="display:grid;grid-template-columns:140px 130px 1fr 1fr auto;gap:6px;margin-top:4px"><input type="date" data-arf="td" value="${v("td")}" aria-label="발행일"><input data-arf="ta" inputmode="numeric" placeholder="금액 (원)" value="${v("ta")}" aria-label="계산서 금액"><input data-arf="tl" placeholder="근거 링크 (드라이브·홈택스)" value="${v("tl")}" aria-label="근거 링크"><input data-arf="tm" placeholder="메모" value="${v("tm")}" aria-label="메모"><button type="button" class="btn sm pri" data-ara="tax">계산서 기록 추가</button></div>`:""}</div>`;
   const al=(r.pm.alias||[]);const alias=`<div style="margin-top:8px"><b>입금자명 별칭</b> <span class="hint">통장에 찍히는 이름(기관명·학교명·대표자 이름 등) · 현장명·고객명은 따로 안 적어도 돼요</span><div class="chips" style="margin-top:4px">${al.filter(x=>!x.off).map(x=>`<span class="pill">${esc(x.n)}${ed?` <button type="button" class="btn sm" data-ara="aliasOff" data-v="${esc(x.n)}" aria-label="${esc(x.n)} 안 씀" style="padding:0 6px">✕</button>`:""}</span>`).join("")||'<span class="muted">없음</span>'}${ed?`<input data-arf="al" placeholder="예: 구리남양주교육지원청" value="${v("al")}" aria-label="별칭" style="max-width:220px"><button type="button" class="btn sm" data-ara="alias">별칭 추가</button>`:""}</div></div>`;
   const lg=r.pm.legal||{};const legal=`<div style="margin-top:8px"><b>법적 절차</b> ${r.legal?arLegalPill(r)+(lg.memo?" "+esc(lg.memo):"")+` <small class="muted">${esc(lg.byName||"")} ${esc(kst(lg.at))}</small>`:'<span class="muted">표시 없음</span>'}${ed?`<div class="chips" style="margin-top:4px"><input data-arf="lm" placeholder="예: 소송 진행 · 공정위 신고" value="${v("lm")}" aria-label="법적 절차 메모" style="max-width:260px"><button type="button" class="btn sm" data-ara="legal" data-v="${r.legal?"0":"1"}">${r.legal?"법적 절차 표시 끄기":"법적 절차 표시 켜기"}</button></div>`:""}</div>`;
   const dn=r.pm.done||{};const done=`<div style="margin-top:8px"><b>수금 완료</b> ${r.done?`<span class="pill ok">손으로 완료</span> <small class="muted">${esc(dn.byName||"")} ${esc(kst(dn.at))}</small>`:r.ar==="수금 완료"?'<span class="pill ok">자동 (계산서 + 잔금 0)</span>':'<span class="muted">아직</span>'}${ed?` <button type="button" class="btn sm${r.done?"":" pri"}" data-ara="done" data-v="${r.done?"0":"1"}">${r.done?"수금 완료 되돌리기":"수금 완료로 처리"}</button>`:""}</div>`;
   const lg2=(r.pm.log||[]).slice().reverse();const hist=lg2.length?`<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">바꾼 기록 ${lg2.length}건 (누가·언제)</summary><div class="list">${lg2.slice(0,60).map(x=>`<div class="muted" style="font-size:12px">${esc(kst(x.at))} · ${esc(x.byName||"")} · ${esc(AR_ACT[x.act]||x.act)}${x.act==="done"?(x.v?" 처리":" 되돌림"):x.act==="legal"?((x.v||{}).on?" 켬":" 끔"):x.act==="tax"?" "+esc((x.v||{}).d||"")+" "+won((x.v||{}).amt):x.v&&typeof x.v==="string"?" "+esc(x.v):""}</div>`).join("")}</div></details>`:"";
-  const odd=r.odd.length?`<p class="secnote" style="margin-top:6px">${r.odd.map(esc).join(" · ")} — 숫자는 고치지 않았어요. 확인해 주세요.</p>`:"";
-  const ar=(()=>{try{const A=arNow();if(!A)return "";let n=0,t=0;(A.ar.rows||[]).forEach(x=>{const l=arLink(x.name,x.mon);if(l.p&&l.p.id===p.id){n++;t+=num(x.left)}});return n?`<p class="hint" style="margin:6px 0 0">엑셀 미수금 표(${esc(A.d)}): 이 프로젝트 ${n}줄 · ${won(t)}${Math.abs(t-r.left)>0&&!r.done?' <span class="pill warn">계산과 다름 · 확인만</span>':""} <a href="#recv" data-artabgo="xl">엑셀 표 보기</a></p>`:""}catch(e){return ""}})();
+  const odd=(r.odd.length?`<p class="secnote" style="margin-top:6px">${r.odd.map(esc).join(" · ")} — 숫자는 고치지 않았어요. 확인해 주세요.</p>`:"")+(r.note.length?`<p class="hint" style="margin:6px 0 0">${r.note.map(esc).join(" · ")}</p>`:"");
+  const ar=(()=>{try{const A=arNow();if(!A)return "";let n=0,t=0;(A.ar.rows||[]).forEach(x=>{const l=arLink(x.name,x.mon);if(l.p&&l.p.id===p.id){n++;t+=num(x.left)}});return n?`<p class="hint" style="margin:6px 0 0">엑셀 미수금 표(${esc(A.d)}): 이 프로젝트 ${n}줄 · ${won(t)}${r.gotSum>0&&Math.abs(t-Math.max(r.leftRaw,0))>0&&!r.done?' <span class="pill warn">입금 계산과 다름 · 확인만</span>':""} <a href="#recv" data-artabgo="xl">엑셀 표 보기</a></p>`:""}catch(e){return ""}})();
   return (rs&&ed?`<div class="secnote" style="margin:0 0 6px">${asBarHTML(rs,"data-arrest")}</div>`:"")+(ed?`<div style="text-align:right" data-asstat="${esc(arAsKey(p.no))}">${asStatHTML(arAsKey(p.no))}</div>`:"")+tiles+ev+steps+odd+ar+tax+alias+legal+done+hist+(ed?"":`<p class="hint" style="margin-top:6px">보기만 해요 · 수금 정보는 대표·채진아 차장이 바꿔요.</p>`)}
 function arDraw(){const el=document.getElementById("arBox");if(!el)return;const a=document.activeElement;if(a&&el.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;const p=S.projects.find(x=>x.id===el.dataset.arpj);if(!p)return;el.innerHTML=arBoxInner(p);try{asStatDraw()}catch(e){}}
 function arDraftSave(no){const f=arDraft[no]||{};const key=arAsKey(no);if(Object.values(f).some(x=>String(x||"").trim()))asPut(key,{at:nowISO(),f});else asDrop(key)}
@@ -5834,7 +5869,7 @@ function renderPnl(){if(!canFin())return `<div class="empty">대표·채진아 �
   ${L.map(r=>`<tr data-v11pj="${esc(r.p.id)}"${bad(r)?' class="rw-bad"':""}><td><b>${esc(r.p.no||"")}</b> ${esc(r.p.title||"")} <span class="hint">${esc(r.p.stage||"")}</span></td><td class="num">${won(r.x.ca)}</td><td class="num">${r.est?cwG(r.est):"—"}</td><td class="num">${post(r)}</td><td class="num">${r.x.got?won(r.x.got):"—"}</td><td class="num">${r.x.left>0?won(r.x.left):r.x.left<0?"더 받음 "+won(-r.x.left):"0원"}</td><td class="num">${rt(r.er,r.erR!==null&&r.erR<M)}</td><td class="num">${r.ar!==null?rt(r.ar,r.arR<M):r.done?"— (원가 입력 전)":"— (공사 중)"}</td></tr>`).join("")||'<tr><td colspan="8" class="muted">계약 금액이 있는 프로젝트가 없어요</td></tr>'}
   </tbody></table></div>
   <div class="pnl-cards">${L.map(r=>`<button type="button" class="pnl-c${bad(r)?" bad":""}" data-v11pj="${esc(r.p.id)}"><span class="hd"><b>${esc(r.p.title||r.p.no||"")}<br><small class="muted">${esc(r.p.no||"")} · ${esc(r.p.stage||"")}</small></b><span class="rt">${r.key===null?"—":r.key+"%"}<br><small class="muted" style="font-size:11px;font-weight:400">${r.ar!==null?"실제 마진율":"예상 마진율"}</small></span></span><dl><div><dt>계약 금액</dt><dd>${won(r.x.ca)}</dd></div><div><dt>남은 돈 (미수금)</dt><dd>${r.x.left>0?won(r.x.left):"0원"}</dd></div><div><dt>실행 원가 (예상)</dt><dd>${r.est?cwG(r.est):"—"}</dd></div><div><dt>사후 원가 (실제)</dt><dd>${post(r)}</dd></div><div><dt>받은 돈</dt><dd>${r.x.got?won(r.x.got):"—"}</dd></div><div><dt>예상 / 실제 마진율</dt><dd>${r.er===null?"—":r.er+"%"} / ${r.ar===null?"—":r.ar+"%"}</dd></div></dl></button>`).join("")||'<div class="empty">계약 금액이 있는 프로젝트가 없어요</div>'}</div>
-  <p class="hint" style="margin-top:8px">계약 금액 = 계약 견적(없으면 프로젝트 계약 금액) · 실행 원가(예상) = 원가 관리 ① 예상 합계 · 사후 원가(실제) = 원가 관리 ② 합계(비어 있으면 전자결재 공사 원가 ‘결재 기준’) · 받은 돈 = 수금 일정에서 입금일이 적힌 줄 · 실제 마진율 = 준공 이후 단계에서만 (계약 + A/S 유상 − 사후 원가 − A/S 비용) ÷ 매출 — 현장 정산 요약과 같은 계산이에요. 원가 자료가 없는 칸은 ‘—’.${me.admin?"":" 내 화면에는 대표 화면이 내려 준 원가 사본만 보여요."}</p></section>
+  <p class="hint" style="margin-top:8px">계약 금액 = 프로젝트 계약 금액(없으면 계약 견적) · 실행 원가(예상) = 원가 관리 ① 예상 합계 · 사후 원가(실제) = 원가 관리 ② 합계(비어 있으면 전자결재 공사 원가 ‘결재 기준’) · 받은 돈 = 캐시플로우 입금 중 이 프로젝트로 연결된 줄 (없으면 수금 일정 입금일) · 남은 돈 = 엑셀 미수금 표에 줄이 있으면 그 금액, 준공 이후인데 표에 없으면 0 (수금 완료) · 계약 금액은 프로젝트 계약 금액 먼저 · 실제 마진율 = 준공 이후 단계에서만 (계약 + A/S 유상 − 사후 원가 − A/S 비용) ÷ 매출 — 현장 정산 요약과 같은 계산이에요. 원가 자료가 없는 칸은 ‘—’.${me.admin?"":" 내 화면에는 대표 화면이 내려 준 원가 사본만 보여요."}</p></section>
   <div class="foot">ⓒ HOME FURNISHING CO. all rights reserved.</div>`}
 
 // ===== E. 대표 현황판 (#boss · 대표만 · 대표 첫 화면) =====
