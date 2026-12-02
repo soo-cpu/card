@@ -3,6 +3,7 @@
 // 1 표기 차이(초등학교/초·(주)·공백) 2 자동 매칭·이름+금액·확인 필요 3 확인 필요에서 한 번 눌러 연결(누가·언제) 4 입금자명 별칭
 // 5 계산서 기록 + 잔금 0 → 자동 수금 완료 · 손으로 수금 완료·되돌리기 6 기한 지남 빨강·대표 알림 7 법적 절차 따로 · 알림 빠짐
 // 8 수금 이상(계약보다 많이 받음)은 대표 알림에만 9 채진아: 고칠 수 있음(내 칸 → 대표 화면이 합침) 10 정진혁·이봄이: 메뉴·칸 없음 · 써도 합쳐지지 않음 11 지운 것 없음
+// 12 교문초와 같은 원인(수금 일정 없음·견적 금액≠계약 금액·적요 세.계) 13 엑셀 미수금 표 기준(줄 있음/없음) 14 같은 거래처 여러 현장·번지·계약 금액 빈 현장 15 ROUTES(입찰계약·수의계약)
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 const HTML=fs.readFileSync(process.argv[2]||path.join(__dirname,'../../index.html'),'utf8');const MOCK=fs.readFileSync(__dirname+'/mock.js','utf8');
 const RULES=[["hr","owner","owner"],["catalog","view","owner"],["acct","owner","owner"],["acct/{self}","interact","interact"],["config","view","owner"],["knock","owner","owner"],["knock/{self}","interact","interact"],["access","owner","owner"],["access/{self}","interact","interact"],["devok","interact","owner"],["members","owner","owner"],["members/{self}","interact","owner"],["creq","owner","owner"],["creq/{self}","interact","interact"],["cgrant","interact","owner"],["cpriv","owner","owner"],["ppriv","owner","owner"],["cshare","owner","owner"],["cshare/{self}","interact","interact"],["ccost","owner","owner"],["fin","owner","owner"],["fincf","owner","owner"],["customers","owner","owner"],["projects","owner","owner"],["quotes","owner","owner"],["sites","owner","owner"],["reports","owner","owner"],["activity","owner","owner"],["mine","owner","owner"],["mine/{self}","interact","interact"],["seal","owner","owner"],["certs","owner","owner"],["work","interact","interact"]].map(([path,read,write])=>({path,read,write}));
@@ -13,10 +14,25 @@ const SEED={"staff/st_jjh":{name:"정진혁",uid:"u_jjh",level:"실무 팀",stat
  "customers/c1":{code:"C-2611-901",name:"가나다",tel:"",addr:"",mgr:"정진혁",status:"진행중",steps:[1],stage:"1-상담영업",updatedAt:T0},"cpriv/c1":{tel:"010-0000-0000",addr:"시험시",updatedAt:T0},
  "projects/p1":{no:"P-2611-901",title:"시험초 화장실 개선",custName:"시험학교장",cat:"관공서·학교",stage:"시공",mgr:"정진혁",contractAmt:"1000000",inq:"2026-10-01",pays:pays(["계약금",100000,"2026-10-05"],["중도금",400000,"2026-10-20"],["잔금",500000,"2026-11-01"]),updatedAt:T0},
  "projects/p2":{no:"P-2611-902",title:"가짜건설 상가",custName:"가짜건설",cat:"상업",stage:"사후관리",mgr:"이봄이",contractAmt:"2000000",inq:"2026-10-01",pays:pays(["잔금",2000000,"2026-10-10"]),updatedAt:T0},
- "projects/p3":{no:"P-2611-903",title:"별빛 아파트",custName:"홍가짜",cat:"주거",stage:"준공",mgr:"정진혁",contractAmt:"300000",inq:"2026-10-01",pays:pays(["잔금",300000,"2099-01-01"]),updatedAt:T0},
+ "projects/p3":{no:"P-2611-903",title:"별빛 아파트",custName:"홍가짜",cat:"주거",stage:"시공",mgr:"정진혁",contractAmt:"300000",inq:"2026-10-01",pays:pays(["잔금",300000,"2099-01-01"]),updatedAt:T0},
  "projects/p4":{no:"P-2611-904",title:"달빛 빌라",custName:"홍가짜",cat:"주거",stage:"시공",mgr:"이봄이",contractAmt:"400000",inq:"2026-10-01",pays:pays(["잔금",400000,"2099-01-01"]),updatedAt:T0},
  "projects/p5":{no:"P-2611-905",title:"다온 주택",custName:"박다온",cat:"주거",stage:"시공",mgr:"정진혁",contractAmt:"200000",inq:"2026-10-01",pays:pays(["잔금",200000,"2099-01-01"]),updatedAt:T0},
  "fin/recvlink":{map:{"cf_old":"P-2611-905"}},
+ // 12 교문초와 같은 원인 (가짜 값): 수금 일정 없음 · 계약 견적 금액이 계약 금액과 다름 · 입금 적요에 학교명·세.계
+ "projects/p6":{no:"P-2611-906",title:"가온초 체육활동 여건개선",custName:"가짜교육청 가온초등학교",cat:"관공서·학교",stage:"사후관리",mgr:"정진혁",contractAmt:"700000",inq:"2026-10-01",end:"2026-11-20",updatedAt:T0},
+ "quotes/q6":{no:"Q-906",qno:"P-2611-906-3차",pno:"P-2611-906",status:"계약",amount:"712000",d:"2026-11-01",updatedAt:T0},
+ "fincf/cf7":{d:"2026-11-25",io:"입금",amt:700000,who:"[가온초등학교]",memo:"가온초 체육활동 여건 개선사업 공사(가온초등학교) · 11/24일 세.계",src:"엑셀"},
+ // 13 엑셀 미수금 표: 가짜건설 상가 줄 있음 / 구름 빌딩(종료) 줄 없음
+ "projects/p7":{no:"P-2611-907",title:"구름 빌딩 3층",custName:"구름상사",cat:"상업",stage:"종료",mgr:"정진혁",contractAmt:"900000",inq:"2026-01-01",end:"2026-03-01",updatedAt:T0},
+ "fin/cfsheet-2026-11":{days:{"2026-11-30":{ar:{rows:[{r:80,mon:"",name:"가짜건설 상가",tot:2000000,left:1500000}],total:1500000}}}},
+ // 14 같은 거래처 여러 현장 (번지로 가름) · 계약 금액 빈 현장
+ "projects/p8":{no:"P-2611-908",title:"여주 부평리 172-16 (가짜홈)",custName:"가짜홈",cat:"주거",stage:"시공",mgr:"이봄이",contractAmt:"5000000",inq:"2026-10-01",updatedAt:T0},
+ "projects/p9":{no:"P-2611-909",title:"여주 부평리 172-28 (가짜홈)",custName:"가짜홈",cat:"주거",stage:"시공",mgr:"이봄이",contractAmt:"6000000",inq:"2026-10-01",updatedAt:T0},
+ "projects/p10":{no:"P-2611-910",title:"의정부 가능동 89-2 스크린 골프장",custName:"가짜엔지니어링",cat:"상업",stage:"계약",mgr:"정진혁",inq:"2026-10-01",updatedAt:T0},
+ "projects/p11":{no:"P-2611-911",title:"가짜 도자미술관",custName:"가짜엔지니어링",cat:"관공서·학교",stage:"시공",mgr:"정진혁",contractAmt:"8000000",inq:"2026-10-01",updatedAt:T0},
+ "fincf/cf8":{d:"2026-10-29",io:"입금",amt:333000,who:"[가짜홈]",memo:"여주 부평리 172-16(가짜홈)",src:"엑셀"},
+ "fincf/cf9":{d:"2026-10-30",io:"입금",amt:222000,who:"[가짜홈]",memo:"강원 양구읍 수인리 433(가짜홈)",src:"엑셀"},
+ "fincf/cf10":{d:"2026-10-31",io:"입금",amt:777000,who:"[가짜엔지니어링]",memo:"의정부 가능동 89-2 스크린 골프장",src:"엑셀"},
  "fincf/cf1":{d:"2026-10-06",io:"입금",amt:100000,who:"시험초등학교",memo:"",src:"엑셀"},
  "fincf/cf2":{d:"2026-10-21",io:"입금",amt:400000,who:"가짜남양주교육지원청",memo:"",src:"엑셀"},
  "fincf/cf3":{d:"2026-10-22",io:"입금",amt:300000,who:"홍가짜",memo:"",src:"엑셀"},
@@ -37,15 +53,29 @@ let pass=0,fail=0;const ok=(t,c,x)=>{c?pass++:fail++;console.log((c?'통과':'�
  const row=(p,no)=>p.evaluate(n=>{try{return JSON.parse(JSON.stringify(window.__hfT.ar.row(n),(k,v)=>k==="p"||k==="pm"?undefined:v))}catch(e){return {err:e.message}}},no);
  const A=await open('admin');await wait(9000);
  // 1 표기 차이
- {const r=await A.evaluate(()=>{const n=window.__hfT.ar.norm;return [n("시험초등학교"),n("(주) 박다온"),n("박다온 주식회사"),n("가짜 남양주 교육지원청"),n("㈜가짜건설(계약금)"),n("시험고등학교")]});
-  ok('1 표기 차이: 초등학교→초 · (주)·주식회사·공백·괄호 지움',JSON.stringify(r)===JSON.stringify(["시험초","박다온","박다온","가짜남양주교육지원청","가짜건설","시험고"]),JSON.stringify(r))}
+ {const r=await A.evaluate(()=>{const n=window.__hfT.ar.norm;return [n("시험초등학교"),n("(주) 박다온"),n("박다온 주식회사"),n("가짜 남양주 교육지원청"),n("㈜가짜건설(계약금)"),n("시험고등학교"),n("[가온초등학교]")]});
+  ok('1 표기 차이: 초등학교→초 · (주)·주식회사·공백 지움 · 괄호 안 거래처 이름은 남김',JSON.stringify(r)===JSON.stringify(["시험초","박다온","박다온","가짜남양주교육지원청","가짜건설계약금","시험고","가온초"]),JSON.stringify(r))}
  // 2 자동 매칭
  {const m=await A.evaluate(()=>{const M=window.__hfT.ar.match();const o={};Object.entries(M.byNo).forEach(([k,v])=>o[k]=v.map(e=>e.id+":"+e.how));return {o,chk:M.chk.map(e=>e.id+":"+e.why+":"+e.cands.join("/")),un:M.un.map(e=>e.id)}});
   ok('2 "시험초등학교" 입금 → 시험초 화장실 개선 (표기 차이 맞춤)',(m.o["P-2611-901"]||[]).some(x=>x.startsWith("cf1:")),JSON.stringify(m.o));
   ok('2 이름이 두 곳(홍가짜)인데 금액이 한 곳과 같음 → 이름+금액으로 연결',(m.o["P-2611-903"]||[]).includes("cf3:이름+금액"),JSON.stringify(m.o["P-2611-903"]));
   ok('2 이름이 두 곳이고 금액도 안 맞음 → 확인 필요 (후보 2곳)',m.chk.some(x=>x.startsWith("cf4:")&&/2곳/.test(x)&&/P-2611-903/.test(x)&&/P-2611-904/.test(x)),JSON.stringify(m.chk));
   ok('2 교육지원청 입금(이름 없음, 금액만 중도금과 같음) → 확인 필요 · 자동 연결 안 함',m.chk.some(x=>x.startsWith("cf2:")&&/금액만/.test(x))&&!(m.o["P-2611-901"]||[]).some(x=>x.startsWith("cf2:")),JSON.stringify(m.chk));
-  ok('2 "(주) 박다온" → 다온 주택 · 출금 줄은 안 셈',(m.o["P-2611-905"]||[]).some(x=>x.startsWith("cf5:"))&&!JSON.stringify(m).includes("cf6"),JSON.stringify(m.o["P-2611-905"]))}
+  ok('2 "(주) 박다온" → 다온 주택 · 출금 줄은 안 셈',(m.o["P-2611-905"]||[]).some(x=>x.startsWith("cf5:"))&&!JSON.stringify(m).includes("cf6"),JSON.stringify(m.o["P-2611-905"]));
+  ok('12 "[가온초등학교]" 입금 → 가온초 체육활동 여건개선 (괄호 안 학교명·초등학교/초)',(m.o["P-2611-906"]||[]).some(x=>x.startsWith("cf7:")),JSON.stringify(m.o["P-2611-906"]));
+  ok('14 같은 거래처(가짜홈) 두 현장 → 번지 172-16 으로 한 곳에 연결',(m.o["P-2611-908"]||[]).some(x=>x.startsWith("cf8:"))&&!(m.o["P-2611-909"]||[]).some(x=>x.startsWith("cf8:")),JSON.stringify([m.o["P-2611-908"],m.o["P-2611-909"]]));
+  ok('14 거래처 이름만 맞는 다른 현장 입금(수인리) → 자동 연결 안 함 · 확인 필요',m.chk.some(x=>x.startsWith("cf9:"))&&!Object.values(m.o).flat().some(x=>x.startsWith("cf9:")),JSON.stringify(m.chk));
+  ok('14 계약 금액이 빈 현장(스크린 골프장)도 후보 → 같은 거래처 다른 현장(도자미술관)에 안 붙음',(m.o["P-2611-910"]||[]).some(x=>x.startsWith("cf10:"))&&!(m.o["P-2611-911"]||[]).some(x=>x.startsWith("cf10:")),JSON.stringify([m.o["P-2611-910"],m.o["P-2611-911"]]))}
+ // 12 교문초와 같은 원인 → 수금 완료
+ {const r=await row(A,"P-2611-906"),x=await A.evaluate(()=>window.__hfT.ar.stl("P-2611-906"));
+  ok('12 가온초: 수금 일정 없어도 입금 연결 + 적요 세.계 → 수금 완료 · 남은 잔금 0 · 수금률 100%',r.ar==="수금 완료"&&r.left===0&&r.rate===100,JSON.stringify([r.ar,r.left,r.rate,r.basis]));
+  ok('12 세금계산서: 적요 ‘11/24일 세.계’를 발행일로 읽음',r.tax.length===1&&r.tax[0].d==="2026-11-24"&&r.tax[0].auto===true,JSON.stringify(r.tax));
+  ok('12 현장 정산 요약: 계약 금액 = 프로젝트 계약 금액(견적 금액 아님) · 받은 돈 = 입금 · 안 받은 돈 0',x.ca===700000&&x.got===700000&&x.left===0,JSON.stringify(x));
+  const red=await A.evaluate(()=>window.__hfT.ar.red().map(x=>x.title).join("|"));ok('12 가온초는 대표 알림에 안 뜸',!/P-2611-906/.test(red),red)}
+ // 13 엑셀 미수금 표 기준
+ {const r2=await row(A,"P-2611-902"),r7=await row(A,"P-2611-907"),x7=await A.evaluate(()=>window.__hfT.ar.stl("P-2611-907"));
+  ok('13 엑셀 표에 줄 있음(가짜건설 상가) → 남은 잔금 = 엑셀 금액 · 근거 엑셀',r2.basis==="엑셀"&&r2.left===1500000&&r2.ar==="일부 수금",JSON.stringify([r2.basis,r2.left,r2.ar]));
+  ok('13 종료 현장이 엑셀 표에 없음(구름 빌딩) → 수금 완료 · 정산 요약 안 받은 돈 0',r7.ar==="수금 완료"&&r7.left===0&&r7.basis==="엑셀 없음"&&x7.left===0,JSON.stringify([r7.ar,r7.left,r7.basis,x7]))}
  // 6·8 기한 지남·수금 이상 (대표 알림)
  {const r1=await row(A,"P-2611-901");ok('6 시험초: 일부 수금 · 받은 100,000 · 잔금 900,000 · 수금률 10% · 기한 지남',r1.ar==="일부 수금"&&r1.gotSum===100000&&r1.left===900000&&r1.rate===10&&r1.late>0,JSON.stringify([r1.ar,r1.gotSum,r1.left,r1.rate,r1.late]));
   ok('6 단계별: 계약금 받은 금액·날짜 채움, 중도금·잔금 0',r1.steps[0].g===100000&&r1.steps[0].d==="2026-10-06"&&r1.steps[1].g===0&&r1.steps[2].g===0,JSON.stringify(r1.steps.map(s=>[s.step,s.g,s.d])));
@@ -61,7 +91,7 @@ let pass=0,fail=0;const ok=(t,c,x)=>{c?pass++:fail++;console.log((c?'통과':'�
   ok('C2 기한 지난 줄은 빨간 줄',await A.evaluate(()=>{const b=[...document.querySelectorAll('#view tr.rw-bad')].map(x=>x.innerText);return b.some(x=>/P-2611-901/.test(x))}))}
  // 3 확인 필요 → 한 번 눌러 연결
  await A.click('[data-artab="chk"]');await wait(500);
- ok('3 확인 필요 탭: 입금 2건(cf2·cf4)',/확인 필요 입금 2건/.test(await view(A)),(await view(A)).slice(0,400));
+ ok('3 확인 필요 탭: 입금 3건(cf2·cf4·cf9)',/확인 필요 입금 3건/.test(await view(A)),(await view(A)).slice(0,400));
  await A.click('[data-arlink="cf4|P-2611-904"]');await yes(A);
  {const d=await D(),M=d['fin/armeta']||{};const l=(M.link||{}).cf4||{};
   ok('3 연결 저장: fin/armeta link cf4 → P-2611-904 · 누가(최윤수)·언제',l.no==="P-2611-904"&&l.byName==="최윤수"&&!!l.at,JSON.stringify(l));
@@ -112,7 +142,8 @@ let pass=0,fail=0;const ok=(t,c,x)=>{c?pass++:fail++;console.log((c?'통과':'�
  // 10 정진혁·이봄이
  for(const who of ['jjh','bom']){const P=await open(who);await wait(8000);const nm=USERS[who].name;
   const nav=await P.evaluate(()=>(document.getElementById('nav')||{}).innerText||'');ok('10 '+nm+': 미수금 메뉴 없음',!/미수금/.test(nav));
-  await go(P,'#recv',1200);ok('10 '+nm+': #recv 직접 열어도 막힘',/대표·경리만/.test(await view(P)));
+  await go(P,'#recv',1200);{const v=await view(P);ok('10 '+nm+': #recv 직접 열어도 막힘 (미수금 화면 안 열림)',!/프로젝트별 수금|남은 잔금|확인 필요 입금/.test(v),v.slice(0,200))}
+  ok('10 '+nm+': 고객 미수 칸은 예전 값 그대로 (수금 계산 안 씀)',await P.evaluate(()=>window.__hfT.ar.cust("C-2611-901")===null));
   await P.evaluate(()=>{window.__hfT.open('projects','p1')});await wait(1500);const st=await P.evaluate(()=>(document.querySelector('.sheet')||document.body).innerText);
   ok('10 '+nm+': 프로젝트 화면에 수금 확인·받은 돈·계산서 칸 없음',!/수금 확인|총 수금액|세금계산서|입금자명 별칭/.test(st));
   const me2=USERS[who].id;const w=[await wr(P,'fin/armeta',{act:'done'}),await wr(P,'acct/u_cja/arin/x',{act:'done'}),await wr(P,'acct/'+me2+'/arin/evil'+me2,{id:'evil'+me2,act:'done',no:'P-2611-902',v:true,by:me2,byName:'x',at:new Date().toISOString()})];
@@ -126,6 +157,7 @@ let pass=0,fail=0;const ok=(t,c,x)=>{c?pass++:fail++;console.log((c?'통과':'�
   const r3=await row(A,"P-2611-903");ok('5 대표 화면도 별빛 아파트 수금 완료(자동)',r3.ar==="수금 완료");
   const cp=d['acct/u_cja/fin/all']||{};ok('9 채진아 사본에 수금 기록(armeta) 들어감 · 정진혁 사본 없음',!!cp.armeta&&!d['acct/u_jjh/fin/all']||(d['acct/u_jjh/fin/all']||{}).revoked===true,Object.keys(cp).join(','))}
  // 11 지운 것 없음
- {const d=await D();ok('11 원본 입금 줄·프로젝트·옛 연결 그대로',['cf1','cf2','cf3','cf4','cf5','cf6'].every(k=>JSON.stringify(d['fincf/'+k])===JSON.stringify(SEED['fincf/'+k]))&&['p1','p2','p3','p4','p5'].every(k=>d['projects/'+k]&&d['projects/'+k].contractAmt===SEED['projects/'+k].contractAmt&&JSON.stringify(d['projects/'+k].pays)===JSON.stringify(SEED['projects/'+k].pays))&&JSON.stringify(d['fin/recvlink'])===JSON.stringify(SEED['fin/recvlink']))}
+ {const d=await D();ok('11 원본 입금 줄·프로젝트·옛 연결 그대로',['cf1','cf2','cf3','cf4','cf5','cf6','cf7','cf8','cf9','cf10'].every(k=>JSON.stringify(d['fincf/'+k])===JSON.stringify(SEED['fincf/'+k]))&&['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11'].every(k=>d['projects/'+k]&&d['projects/'+k].contractAmt===SEED['projects/'+k].contractAmt&&JSON.stringify(d['projects/'+k].pays)===JSON.stringify(SEED['projects/'+k].pays))&&JSON.stringify(d['fin/recvlink'])===JSON.stringify(SEED['fin/recvlink'])&&JSON.stringify(d['quotes/q6'])===JSON.stringify(SEED['quotes/q6'])&&JSON.stringify(d['fin/cfsheet-2026-11'])===JSON.stringify(SEED['fin/cfsheet-2026-11']))}
+ ok('15 ROUTES: "기타" 바로 앞에 "입찰계약","수의계약"',/const ROUTES=\[[^\]]*"소개 카드","입찰계약","수의계약","기타"\]/.test(HTML));
  ok('브라우저 대화상자 0 (확인은 화면 안 창)',!dialogs.length,dialogs.join(','));ok('화면 오류 0',!errs.length,errs.slice(0,3).join(' | '));
  console.log('\n결과: 통과 '+pass+' / 실패 '+fail);await b.close();process.exit(fail?1:0)})();
