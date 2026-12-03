@@ -26,7 +26,7 @@ var CONFIG = {
     'soo@artico-studio.com'     // 2026-11-19 형 결정: 개인 Gmail·네이버·한메일로 온 메일도 회사 주소로 초안
   ],
   SKIP_SENDER_PATTERNS: [       // 자동 발송 메일 건너뜀
-    'no-?reply', 'noreply', 'donotreply', 'mailer-daemon', 'postmaster', 'notification', 'newsletter',
+    'no[-_]?reply', 'do[-_]?not[-_]?reply', 'noreply', 'donotreply', 'mailer-daemon', 'postmaster', 'notification', 'newsletter',
     '@google\\.com$', '@github\\.com$', '@stripe\\.com$', 'saramin\\.co\\.kr$'
   ],
   SKIP_SUBJECT_PATTERNS: [      // 우리 시스템이 보내는 알림 등
