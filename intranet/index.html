@@ -1740,7 +1740,9 @@ async function toJpeg(f){const bm=await createImageBitmap(f);const k=Math.min(1,
 function upMsg(e,name){const c=e&&e.code||"";return c==="unsupported_type"?name+" : 이 파일 형식은 못 올려요 (사진·PDF만 · 엑셀·한글·워드는 PDF로 저장해서)":c==="too_large"?name+" : 20MB가 넘어요 (사진은 줄여서, PDF는 나눠서)":c==="not_granted"||c==="capability_disabled"||c==="capability_removed"?"이 화면·계정에서는 파일 올리기가 막혀 있어요 (공유 권한이 ‘편집자’인지 확인)":c==="quota_or_state"?"저장 공간이 꽉 찼거나 인트라넷이 잠시 막혀 있어요":c==="rate_limited"?"너무 빨리 올렸어요. 잠시 뒤 다시":c==="upstream_auth"?"로그인이 풀렸어요. 새로고침 후 다시":e&&e.friendly?e.friendly:name+" : 올리지 못했어요 ("+(c||String(e&&e.message||e).slice(0,40))+")"}
 // PDF → 사진 (2026-11-04 이봄이 요청): 직원 계정은 서버가 PDF 저장을 막아서(unsupported_type), 쪽마다 그려 세로로 이어 붙인 JPG 한 장으로 올림 (최대 12쪽)
 let pdfLib=null;
-function loadJs(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load"));document.head.appendChild(s)})}
+// v0.99-58: 같은 주소는 한 번만 불러옴 (두 번 눌러도 같은 약속을 기다림 · 실패하면 다음에 다시 시도)
+const JS_LOADING={};
+function loadJs(src){if(JS_LOADING[src])return JS_LOADING[src];const p=new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{delete JS_LOADING[src];try{s.remove()}catch(e){}no(new Error("load"))};document.head.appendChild(s)});JS_LOADING[src]=p;return p}
 async function getPdfLib(){if(pdfLib)return pdfLib;const B="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";if(!window.pdfjsWorker)await loadJs(B+"pdf.worker.min.js");if(!window.pdfjsLib)await loadJs(B+"pdf.min.js");pdfLib=window.pdfjsLib;if(!pdfLib)throw new Error("pdfjs");return pdfLib}
 async function pdfToJpeg(f){try{const L=await getPdfLib();const doc=await L.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;const n=Math.min(doc.numPages,12),W=1400,gap=16,pages=[];
   for(let i=1;i<=n;i++){const p=await doc.getPage(i);const v0=p.getViewport({scale:1});const v=p.getViewport({scale:W/v0.width});const c=document.createElement("canvas");c.width=W;c.height=Math.round(v.height);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);await p.render({canvasContext:x,viewport:v}).promise;pages.push(c)}
@@ -1835,7 +1837,10 @@ const todayStr=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezone
 const AP_KST_FROM="2026-11-30T00:00:00.000Z";
 const apDay=x=>{const s=String(x||"");if(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(s)){const t=Date.parse(s);if(!isNaN(t)&&t>=Date.parse(AP_KST_FROM))return new Date(t+9*3600e3).toISOString().slice(0,10)}return s.slice(0,10)};
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const who=id=>id?(names[id]||(id===me.id?(me.name||"나"):"직원")):"—";
+// v0.99-58: 화면 표시 이름(계정 → 이름)만 이 기기에 기억 → 다음에 결재를 열 때 '직원' 대신 바로 이름 (민감정보 없음 · 저장 못 하는 기기면 그냥 건너뜀 · 새 이름이 오면 그걸 씀)
+const NAMES_LS=(()=>{try{const o=JSON.parse(localStorage.getItem("hf-names")||"{}");if(!o||typeof o!=="object"||Array.isArray(o))return {};const r={};Object.keys(o).slice(0,300).forEach(k=>{if(typeof o[k]==="string"&&o[k].length<=40)r[k]=o[k]});return r}catch(e){return {}}})();
+function namesKeep(){try{const o={};Object.keys(names).forEach(k=>{const v=names[k];if(v&&typeof v==="string"&&v.length<=40)o[k]=v});Object.keys(NAMES_LS).forEach(k=>{if(!(k in o))o[k]=NAMES_LS[k]});const ks=Object.keys(o).slice(0,300),r={};ks.forEach(k=>r[k]=o[k]);localStorage.setItem("hf-names",JSON.stringify(r))}catch(e){}}
+const who=id=>id?(names[id]||NAMES_LS[id]||(id===me.id?(me.name||"나"):"직원")):"—";
 function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 const staffNames=()=>{const a=S.staff.filter(s=>s.state!=="퇴사").map(s=>s.name).filter(Boolean);return a.length?a:STAFF_DEF};
 const staffByName=n=>S.staff.find(s=>s.name===n);
@@ -2559,6 +2564,26 @@ function canSeeRow(col,r){if(!r||me.admin||mode!=="shared")return true;const s=m
 // 결재 서류를 화면에 그릴 때는 이 두 함수로만 (대표 지시 2026-11-13 0번): 볼 수 있는 결재만 · 번호로 찾을 때도 권한 확인
 const apVis=()=>(S.approvals||[]).filter(r=>canSeeRow("approvals",r));
 const apById=id=>{const a=(S.approvals||[]).find(x=>x.id===id);return a&&canSeeRow("approvals",a)?a:null};
+// v0.99-58 (다음 지시 2026-12-07 v0 · 종이로 보기 속도 part 2 '저장소 쪽'): 결재 목록 전체가 아직 안 내려왔을 때(느린 휴대폰·알림에서 바로 열기) 결재 하나를 열면
+// 빈 창(새 글처럼 보이는 빈 양식 — 저장하면 원본을 빈 값으로 덮을 위험) 대신 그 한 건만 읽어서 보여 줌 · 읽기만, 저장소에 쓰는 것 없음 · 권한 확인(canSeeRow) 그대로
+// 목록이 내려오면 AP_ONE 은 더 쓰지 않음(목록 값이 기준) · 열려 있던 창은 목록 값으로 다시 그림
+const AP_ONE={};let apOneWait="",apOnePend="";
+function apListIn(){try{return COLS_GOT.has("approvals")}catch(e){return true}}
+async function apOneOpen(id){if(!db||!id||apOneWait===id)return;apOneWait=id;toast("결재 서류를 불러오는 중…");
+  let r=null;try{const g=await db.doc("approvals/"+id).get();if(g&&g.exists)r=Object.assign({id},g.data())}catch(e){r=null}
+  if(apOneWait!==id)return;apOneWait="";
+  if(COLS_GOT.has("approvals")){if((S.approvals||[]).some(x=>x.id===id))openSheet("approvals",id);else toast("결재 서류를 찾지 못했어요");return}
+  if(!r){toast("결재 서류를 불러오지 못했어요 · 잠시 뒤 다시 눌러 주세요");return}
+  if(!canSeeRow("approvals",r)){toast("볼 수 있는 권한이 없어요");return}
+  // 문서번호가 아직 안 붙은 기안품의서는 번호를 목록 순서로 매기므로, 번호를 짐작해 보여 주지 않고 목록이 오면 바로 엶
+  if(!r.docNo&&/기안품의서/.test(r.kind||"")){apOnePend=id;toast("결재 목록을 받는 중이에요 · 다 받으면 바로 열려요");return}
+  AP_ONE[id]=r;openSheet("approvals",id)}
+// 결재 목록이 내려올 때마다: 한 건 창 → 목록 값으로 다시 열기 · 기다리던 결재 → 열기 · 이미 열린 상세의 결재 값이 바뀌었으면(사인·기록·첨부가 나중에 옴) 화면 쪽 apDetailFill 로 종이·기록 줄만 다시 채움
+function apOneDone(){
+  if(apOnePend){const id=apOnePend;apOnePend="";if(!sheet&&(S.approvals||[]).some(x=>x.id===id)){openSheet("approvals",id);return}}
+  if(!sheet||sheet.col!=="approvals"||!sheet.id)return;const id=sheet.id,row=(S.approvals||[]).find(x=>x.id===id);if(!row)return;
+  if(sheet.__one){try{if(typeof navDirty==="function"&&navDirty())return}catch(e){}openSheet("approvals",id);return}
+  if(typeof apDetailFill==="function"){let j="";try{const c=Object.assign({},row);delete c.id;j=JSON.stringify(c);if(sheet.__apSeen===undefined){const d0=Object.assign({},sheet.d0||{});delete d0.id;sheet.__apSeen=JSON.stringify(d0)}}catch(e){return}if(j!==sheet.__apSeen){sheet.__apSeen=j;try{apDetailFill(id)}catch(e){}}}}
 // 최근 활동 (0번): 대표는 전부 · 직원(미리 보기 포함)은 본인이 한 것 + 공지 + 본인이 볼 수 있는 결재 서류 것만. 재무·인사·경리 등 못 보는 메뉴의 활동은 아예 안 보임
 const ACT_OPEN=["notices","manuals","projects","quotes","sites","customers","as","approvals","reports","feedback"];
 function actSee(a){if(!a)return false;if(me.admin||mode!=="shared")return true;const col=a.col||"notices";if(!ACT_OPEN.includes(col))return false;
@@ -2742,6 +2767,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   try{await put("config","aponce",o);const i=S.config.findIndex(x=>x.id==="aponce");if(i<0)S.config.push(Object.assign({id:"aponce"},o));else S.config[i]=Object.assign({id:"aponce"},o);logAct("approvals","결재 설정","대표 결재 한 번에 "+(on?"켜기":"끄기"));toast(on?"대표 결재 한 번에: 켰어요":"대표 결재 한 번에: 껐어요 (두 번 승인)");render()}catch(er){toast("설정을 저장하지 못했어요")}});
 const normEmail=v=>String(v||"").replace(/[\s\u200b\u00a0]/g,"").toLowerCase();
 function canDecide(r){
+  if(mode==="shared"&&!PV&&!apListIn())return false; /* v0.99-58: 결재 목록이 다 오기 전(한 건만 읽은 창)에는 승인·반려 버튼 없음 · 오면 다시 그림 */
   if(!r||!["결재 대기","결재 진행"].includes(r.status||"결재 대기"))return false;
   if(hasAline(r)){const cur=r.aline[r.step||0];if(!cur)return false;if(me.isOwner)return true;if(cur.name==="채진아"){const s=staffByName("채진아");return !!(s&&me.id&&s.uid===me.id)}return false}
   if(me.isOwner)return true;
@@ -3870,7 +3896,7 @@ async function resolveNames(){
   const need=[...ids].filter(i=>!(i in names));
   if(!need.length)return;
   need.forEach(i=>names[i]="");
-  try{const ps=await user.profiles(need);let got=0;need.forEach(i=>{const n=ps[i]&&ps[i].name;if(n){names[i]=n;got++}});if(got)render()}catch(e){}
+  try{const ps=await user.profiles(need);let got=0;need.forEach(i=>{const n=ps[i]&&ps[i].name;if(n){names[i]=n;got++}});if(got){render();namesKeep()}}catch(e){}
 }
 
 // ===== 화면 =====
@@ -6827,15 +6853,17 @@ async function apAttShow(i){const d=sheet&&sheet.data;if(!d)return;const F=(d.fi
   document.querySelectorAll("[data-apatt]").forEach(b=>b.style.borderColor=+b.dataset.apatt===i?"var(--accent)":"var(--line)");
   const box=document.getElementById("apAttView"),bar=document.getElementById("apAttBar");if(!box)return;const k=apAttKind(f),did=apAttDrv(f),key=apAttCur.key;
   bar.innerHTML=`${f.id?`<button type="button" class="btn sm" data-apattdl="1">내려받기</button>`:""}${did?`<a class="btn sm" href="${DRIVE(did)}" target="_blank" rel="noopener">드라이브에서 열기</a>`:""}${k!=="etc"&&f.id?`<button type="button" class="btn sm" data-apattprint="1">출력</button>`:""}`;
-  try{knock("열람",{what:"결재 첨부 미리 보기",target:(d.title||"")+" · "+(f.name||"")})}catch(e){}
-  if(apAttCache[key]){box.innerHTML=apAttCache[key];return}box.innerHTML=`<p class="muted">불러오는 중…</p>`;
+  const kn=()=>{try{knock("열람",{what:"결재 첨부 미리 보기",target:(d.title||"")+" · "+(f.name||"")})}catch(e){}}; /* v0.99-58: 기록은 그대로 남기되 내용을 보여 준 뒤 */
+  if(apAttCache[key]){box.innerHTML=apAttCache[key];kn();return}box.innerHTML=`<p class="muted">불러오는 중… <small>${esc(f.name||"")}</small></p>`;
   const put=h=>{apAttCache[key]=h;if(apAttCur&&apAttCur.key===key){const b=document.getElementById("apAttView");if(b)b.innerHTML=h}};
+  try{await apAttLoad(f,k,did,box,put)}finally{kn()}}
+async function apAttLoad(f,k,did,box,put){const key=apAttCur&&apAttCur.key;
   try{if(!f.id||(k==="etc"&&did)){put(apDrvBox(did,f.name));return}
     if(k==="img"){put(`<img src="/_blob/${esc(f.id)}" alt="${esc(f.name||"")}" style="max-width:100%;display:block;margin:auto">`);return}
-    if(k==="pdf"){const buf=await fileBuf(f.id),P=await cfPdfJs(),doc=await P.getDocument({data:new Uint8Array(buf)}).promise,W=Math.min(1400,Math.max(600,(box.clientWidth||700)*2)),imgs=[];
+    if(k==="pdf"){const [buf,P]=await Promise.all([fileBuf(f.id),cfPdfJs()]),doc=await P.getDocument({data:new Uint8Array(buf)}).promise,W=Math.min(1400,Math.max(600,(box.clientWidth||700)*2)),imgs=[];
       for(let n=1;n<=Math.min(doc.numPages,30);n++){const pg=await doc.getPage(n),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:W/v0.width}),c=document.createElement("canvas");c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;imgs.push(`<img class="pp" src="${c.toDataURL("image/jpeg",.85)}" alt="${n}쪽" style="width:100%;display:block;border:1px solid var(--line);border-radius:6px;margin:0 0 10px;background:#fff">`)}
       put(`<p class="hint" style="margin:0 0 6px">${doc.numPages}쪽${doc.numPages>30?" (앞 30쪽만 · 나머지는 ‘내려받기’)":""}</p>`+imgs.join(""));return}
-    if(k==="xls"){const buf=await fileBuf(f.id),XL=await getXLSX(),wb=XL.read(new Uint8Array(buf),{type:"array"});
+    if(k==="xls"){const [buf,XL]=await Promise.all([fileBuf(f.id),getXLSX()]),wb=XL.read(new Uint8Array(buf),{type:"array"});
       put(`<p class="hint" style="margin:0 0 6px">엑셀을 표로 보여 줘요 (시트 ${wb.SheetNames.length}개 · 원본은 그대로)</p>`+wb.SheetNames.slice(0,20).map((n,j)=>`<details ${j===0?"open":""} style="margin-bottom:8px"><summary><b>${esc(n)}</b></summary><div class="ax" style="overflow:auto;max-height:70vh">${XL.utils.sheet_to_html(wb.Sheets[n],{header:"",footer:""})}</div></details>`).join(""));return}
     put(did?apDrvBox(did,f.name):`<p class="muted">이 형식(${esc(String(f.name||"").split(".").pop())})은 화면에서 바로 볼 수 없어요 — ‘내려받기’를 눌러 주세요</p>`)}
   catch(er){delete apAttCache[key];if(apAttCur&&apAttCur.key===key){const b=document.getElementById("apAttView");if(b)b.innerHTML=`<p class="muted">미리 보기를 못 했어요 — ‘내려받기’를 눌러 주세요</p>`}}}
@@ -7049,18 +7077,20 @@ let apCfBusy=false;
 // 결재 → 사후 원가 (2026-11-05 지시 6): 최종 승인된 현장 지급 결재(지급 줄 포함)를 그 프로젝트 HF '사후 원가'에 업체·공정별로 자동 기록
 // 본사·일반관리 줄 제외 · 결재 id+줄 번호(apKey)로 중복 막음 · 2026-11-05 이후 승인분만 (그 전 건은 직접 입력해 둔 것과 겹칠 수 있어서) · 프로젝트 번호가 없는 줄은 맞는 프로젝트가 생길 때까지 대기
 let apPcBusy=false;
+// v0.99-58: 대표 화면의 결재 자동 표시(pcSynced·cfSynced)는 문서마다 한 번만 씀 — 저장소 소식이 돌아오기 전에 다시 돌아도 같은 결재 문서(사인 포함)를 또 통째로 쓰지 않게 (쓰는 값·모양은 그대로)
+const AP_SYNCED={};
 // 프로젝트 번호가 없는 결재 줄: 현장명·고객코드(ref)가 프로젝트 현장명·고객코드·현장 관리 이름과 하나만 맞으면 그 프로젝트로 (2026-11-06 다음 지시 v1 4번)
 function apPcByRef(x){const r=String(x.ref||"").replace(/\s+/g,"");if(r.length<3)return null;const nz=v=>String(v||"").replace(/\s+/g,"");
   const hit=S.projects.filter(p=>p.stage!=="미계약 종료"&&((nz(p.title).length>=3&&(r.includes(nz(p.title))||nz(p.title).includes(r)))||(p.custCode&&r.includes(nz(p.custCode)))||S.sites.some(t=>t.pno===p.no&&nz(t.name).length>=3&&(r.includes(nz(t.name))||nz(t.name).includes(r)))));return hit.length===1?hit[0]:null}
 async function apPcSync(){if(!me.admin||!db||mode!=="shared"||apPcBusy)return;
-  const A=(S.approvals||[]).filter(a=>a.status==="승인"&&!a.pcSynced&&!isHQ(a)&&(KIND_GROUP[a.kind]||"pay")==="pay"&&String(a.updatedAt||"")>="2026-11-05");if(!A.length)return;apPcBusy=true;
+  const A=(S.approvals||[]).filter(a=>a.status==="승인"&&!a.pcSynced&&!AP_SYNCED["pc:"+a.id]&&!isHQ(a)&&(KIND_GROUP[a.kind]||"pay")==="pay"&&String(a.updatedAt||"")>="2026-11-05");if(!A.length)return;apPcBusy=true;
   try{const ids=new Set(A.map(a=>a.id)),L=apx().filter(x=>ids.has(x.id)&&num(x.amount)&&(String(x.pno||"").trim()||String(x.ref||"").trim())&&String(x.pno||"").trim()!=="본사"&&x.use!=="일반관리"&&x.costCat!=="일반관리비"),by={},miss=new Set();
     L.forEach(x=>{const p=S.projects.find(q=>q.no===String(x.pno||"").trim())||apPcByRef(x);if(p)(by[p.id]=by[p.id]||{p,L:[]}).L.push(x);else miss.add(x.id)});
     for(const {p,L:XL} of Object.values(by)){const g=await db.doc("ppriv/"+p.id).get();PRIVP[p.id]=g&&g.exists?g.data():(PRIVP[p.id]||{});
       const c=JSON.parse(JSON.stringify((PRIVP[p.id]||{}).pc||{lines:[]}));c.lines=c.lines||[];c.post=c.post||[];let n=0;
       XL.forEach(x=>{const key=x.id+"#"+(x.__line||0);if(c.post.some(r=>r.apKey===key))return;c.post.push({vendor:x.vendor||"",proc:x.proc||x.costCat||"",amt:num(x.amount),file:"",apKey:key,apId:x.id,apNo:x.docNo||x.title||"",at:nowISO(),by:"결재 자동"});n++});
       if(n)await pcSave(p,c)}
-    for(const a of A){if(miss.has(a.id))continue;const o=Object.assign({},a,{pcSynced:nowISO()});delete o.id;["__by","__at"].forEach(k=>delete o[k]);await put("approvals",a.id,o)}
+    for(const a of A){if(miss.has(a.id)||AP_SYNCED["pc:"+a.id])continue;const o=Object.assign({},a,{pcSynced:nowISO()});delete o.id;["__by","__at"].forEach(k=>delete o[k]);await put("approvals",a.id,o);AP_SYNCED["pc:"+a.id]=1}
   }catch(e){}apPcBusy=false}
 // 승인된 휴가신청서 → 공용 캘린더 '연차 · 이름' 자동 등록, 반려·삭제·승인 취소되면 자동 제거 (다음 지시 2026-11-06 #4)
 let lvCalBusy=false;
@@ -7155,8 +7185,11 @@ const vnorm=v=>String(v||"").replace(/\(주\)|㈜|주식회사|\s/g,"").toLowerC
 const ymAdd=(ym,k)=>{const [y,m]=String(ym).split("-").map(Number);const d=new Date(y,m-1+k,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
 function apFixLines(a){const L=Array.isArray(a.hqlines)&&a.hqlines.length?a.hqlines:Array.isArray(a.lines)&&a.lines.length?a.lines:[{item:a.title,vendor:a.vendor,amount:a.amount,due:a.due}];
   return L.map(l=>({cat:fixCat([l.item,l.memo,l.what,l.name,L.length===1?a.title:""].join(" ")),vendor:l.vendor||l.memo||(L.length===1?a.vendor:"")||"",item:l.item||l.what||a.title||"",amt:num(l.amount),ym:String(l.due||a.due||a.createdAt||"").slice(0,7)})).filter(x=>x.cat&&x.amt&&x.ym)}
-function fixHist(exceptId){const H=[];(S.approvals||[]).filter(a=>a.status!=="반려"&&a.id!==exceptId).forEach(a=>apFixLines(a).forEach(x=>H.push(Object.assign({ap:a.id},x))));
-  (me.admin?FCF:[]).filter(r=>r.io==="출금"&&!r.apId&&!r.plan).forEach(r=>{const c=fixCat([r.cat,r.memo,r.who].join(" "));if(c)H.push({cat:c,vendor:r.who||"",amt:num(r.amt),ym:String(r.d||"").slice(0,7),cf:1})});return H}
+// v0.99-58: 결재를 열 때마다 모든 결재·통장 줄을 다시 훑지 않게, 목록이 바뀔 때만 한 번 만들어 둠 (값·계산 방법 그대로)
+let fixMemo={ap:null,cf:null,adm:null,H:[]};
+function fixHist(exceptId){if(!(fixMemo.ap===S.approvals&&fixMemo.cf===FCF&&fixMemo.adm===me.admin)){const H=[];(S.approvals||[]).filter(a=>a.status!=="반려").forEach(a=>apFixLines(a).forEach(x=>H.push(Object.assign({ap:a.id},x))));
+  (me.admin?FCF:[]).filter(r=>r.io==="출금"&&!r.apId&&!r.plan).forEach(r=>{const c=fixCat([r.cat,r.memo,r.who].join(" "));if(c)H.push({cat:c,vendor:r.who||"",amt:num(r.amt),ym:String(r.d||"").slice(0,7),cf:1})});fixMemo={ap:S.approvals,cf:FCF,adm:me.admin,H}}
+  return fixMemo.H.filter(h=>h.cf||h.ap!==exceptId)}
 function fixCmp(a){const H=fixHist(a.id);return apFixLines(a).map(x=>{const xv=vnorm(x.vendor);const same=h=>h.cat===x.cat&&(!xv||!vnorm(h.vendor)||vnorm(h.vendor).includes(xv)||xv.includes(vnorm(h.vendor)));
   const msum=ym=>{const M=H.filter(h=>h.ym===ym&&same(h));if(!M.length)return null;const cf=M.filter(h=>h.cf);return (cf.length?cf:M).reduce((t,h)=>t+h.amt,0)};
   const last=msum(ymAdd(x.ym,-1)),P=[1,2,3].map(k=>msum(ymAdd(x.ym,-k))).filter(v=>v!==null),avg=P.length?Math.round(P.reduce((t,v)=>t+v,0)/P.length):null;
@@ -7241,12 +7274,12 @@ async function apMigrate(){if(!me.isOwner||!db||mode!=="shared"||apMigBusy)retur
       history:(a.history||[]).concat([{at:nowISO(),by:me.id,name:"인트라넷",result:"결재 라인 변경",note:"기안 → 채진아 → 최윤수 → 신혜현 (대표 지시 2026-11-06)"}])});delete o.id;
     await put("approvals",a.id,o);Object.assign(a,o);/* 화면 값도 바로 맞춤: 저장소 소식이 늦게 와도 같은 서류를 또 고치지 않게 */n++}
   if(n)logAct("approvals","결재 라인 새로 맞춤",n+"건")}catch(e){}apMigBusy=false}
-async function apCfSync(){if(!me.admin||!db||mode!=="shared"||apCfBusy)return;const L=(S.approvals||[]).filter(a=>a.status==="승인"&&Array.isArray(a.hqlines)&&a.hqlines.some(l=>num(l.amount))&&!a.cfSynced);if(!L.length)return;apCfBusy=true;
+async function apCfSync(){if(!me.admin||!db||mode!=="shared"||apCfBusy)return;const L=(S.approvals||[]).filter(a=>a.status==="승인"&&Array.isArray(a.hqlines)&&a.hqlines.some(l=>num(l.amount))&&!a.cfSynced&&!AP_SYNCED["cf:"+a.id]);if(!L.length)return;apCfBusy=true;
   try{for(const a of L){let n=0;for(let i=0;i<a.hqlines.length;i++){const l=a.hqlines[i];if(!num(l.amount))continue;const dd=String(l.due||a.due||todayStr()).slice(0,10);
       const ex=(FCF||[]).find(x=>x.io==="출금"&&x.d===dd&&num(x.amt)===num(l.amount)&&!x.apId);
       if(ex){const o=Object.assign({},ex,{apId:a.id,apLine:i});delete o.id;await db.collection("fincf").doc(ex.id).set(o);n++;continue}
       await db.collection("fincf").doc("ap-"+a.id+"-"+i).set({d:dd,io:"출금",amt:num(l.amount),who:l.vendor||"",cat:hqCat(l.item),memo:(l.item||"")+(l.memo?" · "+l.memo:""),pno:"",plan:dd>todayStr(),apId:a.id,apLine:i,src:"본사 결재 승인",at:nowISO(),by:me.id});n++}
-    const o=Object.assign({},a,{cfSynced:nowISO(),cfLines:n});delete o.id;await put("approvals",a.id,o)}}catch(e){}finally{apCfBusy=false}}
+    const o=Object.assign({},a,{cfSynced:nowISO(),cfLines:n});delete o.id;await put("approvals",a.id,o);AP_SYNCED["cf:"+a.id]=1}}catch(e){}finally{apCfBusy=false}}
 const AP_LINES=["lines","지급 줄 (여러 건 · 줄마다 현장 번호·원가 구분·용도·지급 방법·지급처·금액)","rows",[["pno","현장 (프로젝트 번호·본사)","text",null,"130px"],["proc","공정 (사후 원가용)","text",null,"100px"],["costCat","원가 구분","sel",Array.from(new Set([""].concat(COST_CATS,["일반관리비"]))),"100px"],["use","용도","sel",["","공사","A/S","일반관리"],"90px"],["method","지급 방법","sel",["","계좌이체","자동이체","법인카드","현금","전도금"],"100px"],["vendor","지급처","text",null,"1fr"],["amount","금액 (원)","num",null,"110px"]],1];
 function apSum(){const e=document.getElementById("apLinesSum");if(!e||!sheet||!sheet.rows||!sheet.rows.lines)return;const L=sheet.rows.lines.filter(l=>num(l.amount));e.innerHTML=L.length?`지급 줄 ${L.length}개 · 합계 <b>${won(L.reduce((t,l)=>t+num(l.amount),0))}</b> · 저장하면 ‘금액’ 칸은 이 합계로 바뀌어요`:"여러 건이면 ‘+ 한 줄’로 지급 줄을 추가하세요 · 합계는 자동 · 한 건이면 위 칸만 써도 돼요"}
 document.addEventListener("input",e=>{if(e.target&&e.target.dataset&&e.target.dataset.row==="lines")setTimeout(apSum,0)});
@@ -7263,12 +7296,14 @@ function openSheet(col,id,preset){
   reveal={};
   if(col==="notices"&&!id&&!canNotice()){toast("공지는 대표·채진아 차장만 쓸 수 있어요");return}
   if(col==="notices"&&id)nMarkRead(id);
-  if(id&&(col==="manuals"||col==="approvals")){const r=S[col].find(x=>x.id===id);if(r&&!canSeeRow(col,r)){toast("볼 수 있는 권한이 없어요");return}}
+  if(id&&col==="approvals"&&mode==="shared"&&!PV&&db&&!COLS_GOT.has("approvals")&&!S.approvals.some(x=>x.id===id)&&!AP_ONE[id]){apOneOpen(id);return} /* v0.99-58: 목록 오기 전 → 그 한 건만 읽기 */
+  if(id&&(col==="manuals"||col==="approvals")){const r=S[col].find(x=>x.id===id)||(col==="approvals"&&!COLS_GOT.has("approvals")?AP_ONE[id]:null);if(r&&!canSeeRow(col,r)){toast("볼 수 있는 권한이 없어요");return}}
   if(id&&["customers","projects","quotes","sites"].includes(col)&&!me.admin&&mode==="shared"){const r=S[col].find(x=>x.id===id);if(r&&!rowMine(col,r))return openLocked(col,r);const c=r&&codeOf(col,r);if(c&&grantOk(c))knock("열람",{what:"고객 (허락)",target:c})}
   if(col==="reports"&&!id&&me.id){const ex=S.reports.find(r=>r.createdBy===me.id&&r.d===todayStr());if(ex)return openSheet(col,ex.id)}
   if(col==="reports"&&id&&!rpAll()&&!rpMine(S.reports.find(x=>x.id===id))){toast("다른 직원의 업무 보고는 볼 수 없어요");return}
   if(col==="manuals"&&!id&&!preset){manPick();return}
-  const d=id?Object.assign({},(S[col].find(x=>x.id===id)||{})):{};
+  const one=!!(id&&col==="approvals"&&!S[col].some(x=>x.id===id)&&!COLS_GOT.has("approvals")&&AP_ONE[id]);
+  const d=id?Object.assign({},(S[col].find(x=>x.id===id)||(one?AP_ONE[id]:null)||{})):{};
   const hr=col==="staff"&&id?Object.assign({},(S.hr.find(x=>x.id===id)||{})):{};
   if(!id){
     const mineName=(myStaff()||{}).name||"";
@@ -7290,13 +7325,13 @@ function openSheet(col,id,preset){
   if(col==="reports"&&!id&&d.rk&&mode==="shared"&&!myStaff())d.__unlinked=1;
   if(col==="reports"&&id&&d.acctBy){const a=(ACCT[d.acctBy]||[]).find(x=>x.id===id);if(a){d.pays=a.pays||[];d.ins=a.ins||[];d.cashNote=a.cashNote||""}}
   const rows={};allRowFields(col).forEach(f=>{const src=HR_FIELDS.includes(f)?hr:d;rows[f[0]]=(src[f[0]]||[]).map(x=>Object.assign({},x))});
-  sheet={col,id:id||null,data:d,hr,files:(d.files||[]).slice(),rows,steps:(d.steps||[]).slice(),confirmDel:false,busy:false};
+  sheet={col,id:id||null,data:d,hr,files:(d.files||[]).slice(),rows,steps:(d.steps||[]).slice(),confirmDel:false,busy:false};if(one)sheet.__one=1;
   try{sheet.d0=id?JSON.parse(JSON.stringify(d)):null}catch(e){sheet.d0=null} // 창을 연 때 모습 (낡은 창 저장 막기 · staleKeep)
   navPush(col,id||null);
   if(col==="quotes"&&id){sheet.qtab=qOpenTab||"v15";qOpenTab="";if(!(amtLocked(d)&&!me.admin&&!isAcct(myStaff())))sheet.qe=JSON.parse(JSON.stringify(d.items||[]));if(!sheet.qe&&(sheet.qtab==="detail"||sheet.qtab==="v15"))sheet.qtab="edit"}
   drawSheet();
 }
-function sheetLocked(){const {col,id,data:d}=sheet;if(col==="notices"&&!canNotice())return true;if(col==="reports"&&id&&d.createdBy&&d.createdBy!==me.id&&!me.admin)return true;if(col==="approvals"&&id&&d.status&&d.status!=="결재 대기"&&!(d.status==="반려"&&d.createdBy===me.id))return true;if(col==="staff"&&mode==="shared"&&!me.admin&&!isCoBoss(myStaff()))return true;if(col==="manuals"&&id&&d.state==="확정"&&!me.admin)return true;return false}
+function sheetLocked(){const {col,id,data:d}=sheet;if(sheet.__one)return true;/* v0.99-58: 목록 오기 전 한 건 읽은 결재는 보기만 (목록이 오면 다시 그려 저장·결재 가능) */if(col==="notices"&&!canNotice())return true;if(col==="reports"&&id&&d.createdBy&&d.createdBy!==me.id&&!me.admin)return true;if(col==="approvals"&&id&&d.status&&d.status!=="결재 대기"&&!(d.status==="반려"&&d.createdBy===me.id))return true;if(col==="staff"&&mode==="shared"&&!me.admin&&!isCoBoss(myStaff()))return true;if(col==="manuals"&&id&&d.state==="확정"&&!me.admin)return true;return false}
 function drawSheet(){
   setTimeout(()=>{try{tlMicGuard()}catch(e){}},0);/* v0.99-56: 창이 닫히거나 바뀌면 타임라인 받아쓰기 멈춤 */
   draftStale();sheetKeepDom(); /* v0.99-53: 창이 바뀌기 직전 임시 저장 · 같은 창을 다시 그릴 때 고친 칸 지킴 */
@@ -7371,10 +7406,22 @@ function drawSheet(){
   {const f=document.getElementById("sheetForm");if(f)f.__sh=sheet}DRCUR=sheet;
 }
 let fileBlockLogged=false;
+// v0.99-58 (다음 지시 2026-12-07 v0 · 속도 저장소 쪽): 첨부 사진은 이름·작은 칸 먼저, 원본은 나중에
+// 전자결재 상세·느린 망(2g/3g·데이터 절약)에서는 사진을 눌렀을 때만, 그 밖에는 화면이 다 그려진 뒤 보이는 칸만 받음 (원본 1~2MB가 결재서·PDF 도구 받기를 막지 않게) · 저장된 첨부는 그대로
+const lazySlow=()=>{try{const c=navigator.connection;return !!c&&(!!c.saveData||/(^|-)(2g|3g)$/.test(String(c.effectiveType||"")))}catch(e){return false}};
+let lazyObs=null;
+function lazyLoad(im){const u=im&&im.dataset&&im.dataset.lazyimg;if(!u)return;delete im.dataset.lazyimg;im.removeAttribute("title");im.style.cursor="";im.src=u}
+function lazyImgs(root,tapOnly){const L=[...(root||document).querySelectorAll("img[data-lazyimg]")];if(!L.length)return;
+  if(tapOnly||lazySlow()){L.forEach(im=>{im.title="눌러서 사진 보기";im.style.cursor="pointer"});return}
+  const go=()=>{const M=L.filter(im=>im.isConnected&&im.dataset.lazyimg);if(!M.length)return;if(!("IntersectionObserver" in window)){M.forEach(lazyLoad);return}
+    if(!lazyObs)lazyObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){lazyObs.unobserve(e.target);lazyLoad(e.target)}}),{rootMargin:"120px"});M.forEach(im=>lazyObs.observe(im))};
+  try{if(window.requestIdleCallback)requestIdleCallback(go,{timeout:1500});else setTimeout(go,300)}catch(e){setTimeout(go,300)}}
+document.addEventListener("click",e=>{const im=e.target&&e.target.closest&&e.target.closest("img[data-lazyimg]");if(!im)return;e.preventDefault();lazyLoad(im)});
 function drawFiles(){
   const box=$("#fileList");if(!box)return;if(!assets&&mode==="shared"&&!fileBlockLogged){fileBlockLogged=true;try{knock("열람",{what:"첨부 칸 막힘",target:"assets 없음 · "+(me.admin?"대표":"직원")})}catch(e){}}const locked=sheetLocked();
   box.innerHTML=sheet.files.length?sheet.files.map((f,i)=>{const u="/_blob/"+f.id;const img=/^image\//.test(f.type||"");const keep=phKeep(f);if(keep&&f.hid&&!me.admin)return "";/* v0.99-51: 현장 사진은 지우기 없음 — 대표만 숨기기, 숨긴 사진은 직원 화면에 안 보임 */
-    return `<div class="file">${img?`<img src="${esc(u)}" alt="">`:`<span class="fic" aria-hidden="true">${esc((String(f.name||"").split(".").pop()||"파일").slice(0,4).toUpperCase())}</span>`}<span class="fnm"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(f.name||"파일")}</a>${f.size?`<small class="muted"> · ${esc(fsize(f.size))}</small>`:""}</span>${f.drive&&f.drive.url?` <a class="pill info" href="${esc(f.drive.url)}" target="_blank" rel="noopener" title="현장 공유드라이브 프로젝트 폴더">드라이브</a>`:""}${keep?`${f.hid?' <span class="pill warn">숨김</span>':""}${me.admin&&!locked?`<button class="btn sm" type="button" data-hidefile="${i}">${f.hid?"다시 보이기":"숨기기"}</button>`:""}`:locked?"":`<button class="btn sm bad" type="button" data-rmfile="${i}" aria-label="${esc((f.name||"첨부")+" 삭제")}">삭제</button>`}</div>`}).join("")+(sheet.upl||[]).map(n=>`<div class="file"><span class="pill warn">올리는 중</span><span class="fnm">${esc(n)}</span></div>`).join(""):((sheet.upl||[]).length?(sheet.upl||[]).map(n=>`<div class="file"><span class="pill warn">올리는 중</span><span class="fnm">${esc(n)}</span></div>`).join(""):`<span class="hint">첨부 없음</span>`);
+    return `<div class="file">${img?`<img data-lazyimg="${esc(u)}" alt="${esc(f.name||"사진")}" width="44" height="44" decoding="async" style="background:#e9e9e9">`:`<span class="fic" aria-hidden="true">${esc((String(f.name||"").split(".").pop()||"파일").slice(0,4).toUpperCase())}</span>`}<span class="fnm"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(f.name||"파일")}</a>${f.size?`<small class="muted"> · ${esc(fsize(f.size))}</small>`:""}</span>${f.drive&&f.drive.url?` <a class="pill info" href="${esc(f.drive.url)}" target="_blank" rel="noopener" title="현장 공유드라이브 프로젝트 폴더">드라이브</a>`:""}${keep?`${f.hid?' <span class="pill warn">숨김</span>':""}${me.admin&&!locked?`<button class="btn sm" type="button" data-hidefile="${i}">${f.hid?"다시 보이기":"숨기기"}</button>`:""}`:locked?"":`<button class="btn sm bad" type="button" data-rmfile="${i}" aria-label="${esc((f.name||"첨부")+" 삭제")}">삭제</button>`}</div>`}).join("")+(sheet.upl||[]).map(n=>`<div class="file"><span class="pill warn">올리는 중</span><span class="fnm">${esc(n)}</span></div>`).join(""):((sheet.upl||[]).length?(sheet.upl||[]).map(n=>`<div class="file"><span class="pill warn">올리는 중</span><span class="fnm">${esc(n)}</span></div>`).join(""):`<span class="hint">첨부 없음</span>`);
+  lazyImgs(box,sheet&&sheet.col==="approvals");
   const fc=document.getElementById("fileCount");if(fc)fc.textContent=sheet.files.length?"첨부 "+sheet.files.length+"개 · "+fsize(sheet.files.reduce((t,f)=>t+(Number(f.size)||0),0)):"";
 }
 function drawRows(key){
@@ -8442,7 +8489,7 @@ loadLocal();me.admin=true;me.isOwner=true;render();try{askFab()}catch(e){}
   cols.filter(col=>!(mode==="shared"&&!me.admin&&(ISO.includes(col)||col==="activity"))).forEach(col=>{db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));COLS_GOT.add(col);
     if(col==="customers"){S.customers.forEach(r=>{if((r.tel||r.addr)&&me.admin)r.__leak={tel:r.tel||"",addr:r.addr||""}});overlayRows("customers");queueSync()}
     if(col==="projects"){S.projects.forEach(r=>{if(r.estCost!==undefined&&r.estCost!==""&&me.admin)r.__leakCost=r.estCost});overlayRows("projects");queueSync()}
-    if(col==="hr"||col==="quotes"||col==="staff"||col==="approvals")queueSync();if(col==="staff"){listenCsh();if(!me.admin)listenPriv()}if(col==="staff"){listenAcct();listenDevs();syncMembers();if(me.admin)setTimeout(()=>{smsCardsLoad().catch(()=>{})},6000);try{listenPrac()}catch(e){}}if(col==="config")cfgLoaded=true;if(col==="approvals"){try{V12.apGot=true}catch(e){}}render();resolveNames()},()=>{})});
+    if(col==="hr"||col==="quotes"||col==="staff"||col==="approvals")queueSync();if(col==="staff"){listenCsh();if(!me.admin)listenPriv()}if(col==="staff"){listenAcct();listenDevs();syncMembers();if(me.admin)setTimeout(()=>{smsCardsLoad().catch(()=>{})},6000);try{listenPrac()}catch(e){}}if(col==="config")cfgLoaded=true;if(col==="approvals"){try{V12.apGot=true}catch(e){}try{apOneDone()}catch(e){}}render();resolveNames()},()=>{})});
   listenAcct();listenAdminSec();listenPriv();listenFin();finListen();listenSeal();
   try{workListen()}catch(e){}
   if(!me.admin){try{ordListen()}catch(e){}}else{setTimeout(()=>{try{ordMdCheck()}catch(e){}},8000);setInterval(()=>{try{ordMdCheck()}catch(e){}},31*6e4)}
