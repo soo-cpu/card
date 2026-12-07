@@ -7217,7 +7217,11 @@ function apPreview(a){const old=document.getElementById("ppVeil");if(old)old.rem
   v.dataset.id=a.id;apPpBtns(v,false);document.body.appendChild(v);const f=v.querySelector("#ppFrame");return apPaperDraw(f,a).then(ok=>{if(ok&&v.isConnected)apPpBtns(v,true);return ok})}
 async function apPdf(a){const f=document.getElementById("ppFrame");if(!f)return;toast("PDF 만드는 중…");
   try{const lib=apLibs();if(f.__apP&&!f.dataset.apready)await f.__apP;await lib;
-    const pg=f.contentDocument.getElementById("pg");const c=await window.html2canvas(pg,{scale:2,backgroundColor:"#ffffff",windowWidth:pg.scrollWidth});
+    // PDF는 원본 사인으로: 화면용(작은 사인) 미리 보기 대신 원본 종이를 보이지 않는 칸에 따로 그려 찍는다
+    const of=document.createElement("iframe");of.setAttribute("aria-hidden","true");of.tabIndex=-1;of.style.cssText="position:fixed;left:-10000px;top:0;width:900px;height:1300px;border:0;visibility:hidden";
+    let c;try{await new Promise(r=>{let d=0;const done=()=>{if(!d){d=1;r()}};of.addEventListener("load",done,{once:true});setTimeout(done,4000);of.srcdoc=apPaperDoc(a);document.body.appendChild(of)});
+      const od=of.contentDocument;await Promise.all([...od.images].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r;setTimeout(r,4000)})));
+      const pg=od.getElementById("pg")||f.contentDocument.getElementById("pg");c=await window.html2canvas(pg,{scale:2,backgroundColor:"#ffffff",windowWidth:pg.scrollWidth})}finally{of.remove()}
     const pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4"});const w=210,h=Math.min(297,c.height*w/c.width);pdf.addImage(c.toDataURL("image/jpeg",.92),"JPEG",0,0,w,h);
     const blob=pdf.output("blob");const name=(a.kind||"결재").replace(/\s*\(.*\)$/,"")+" "+(a.title||"").slice(0,30)+" "+String(a.createdAt||"").slice(0,10)+".pdf";
     let dl2=null;try{dl2=await window.claude.use("downloads")}catch(e){}if(dl2){await dl2.save({filename:name,data:blob});toast("PDF를 저장했어요")}else{const u=URL.createObjectURL(blob);window.open(u,"_blank")}}

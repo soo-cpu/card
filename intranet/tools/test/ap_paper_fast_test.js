@@ -65,11 +65,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
   ok('글꼴: 여러 번 열어도 글꼴 요청 늘지 않음 (처음 '+font0+'번 → 지금 '+fontReq+'번)',fontReq===font0,[font0,fontReq]);
   ok('글꼴: 종이 iframe 안에 글꼴 링크·@font-face 없음',await A.evaluate(()=>{const d=document.getElementById('ppFrame').contentDocument;return !d.querySelector('link[rel=stylesheet]')&&!/@font-face/.test(d.documentElement.outerHTML)}));
   ok('글꼴: 화면에 글꼴 stylesheet 는 한 개뿐',await A.evaluate(()=>document.querySelectorAll('link[href*="fonts.googleapis"][rel=stylesheet]').length)===1);
-  // 출력(인쇄)·파일로 받기는 원본 사인 그대로 (화면용 작은 사인은 화면·PDF 미리 보기에만)
+  // 출력(인쇄)·파일로 받기·PDF 저장은 원본 사인 그대로 (화면용 작은 사인은 화면 미리 보기에만)
   await A.evaluate(()=>{const v=document.getElementById('ppVeil');if(v)v.remove();window.__hfT.closeSheet();window.__hfT.open('approvals','ok1')});await wait(800);
   await A.evaluate(()=>{window.__printed=[];document.querySelector('.sheet [data-apprint]').click()});await wait(800);
   const pr=await A.evaluate(()=>window.__printed.slice(-1)[0]||'');
   ok('출력(인쇄)은 원본 사인 그대로',pr.includes(SIG2)&&pr.includes(SIG1),pr.length);
+  // PDF 저장: html2canvas 에 넘어간 종이 안 사인이 원본인지 (가짜 html2canvas·jspdf 로 확인)
+  const pdfSrc=await A.evaluate(async()=>{let got=[];window.html2canvas=async el=>{got=[...el.querySelectorAll('img')].map(i=>i.getAttribute('src')||'');const c=document.createElement('canvas');c.width=10;c.height=14;return c};
+    window.jspdf={jsPDF:function(){return {addImage(){},output(){return new Blob(['x'])},save(){}}}};
+    const v=document.getElementById('ppVeil');if(v)v.remove();const b=document.querySelector('.sheet [data-apout]');if(!b)return null;b.click();
+    for(let i=0;i<80&&!got.length;i++)await new Promise(r=>setTimeout(r,100));return got});
+  ok('PDF 저장은 원본 사인 그대로',!!pdfSrc&&pdfSrc.includes(SIG2)&&pdfSrc.includes(SIG1),pdfSrc&&pdfSrc.map(x=>x.length));
  }
  // ── 종이 미리 보기 스크린샷 (옛 판·새 판 비교) ──
  await A.evaluate(()=>{const v=document.getElementById('ppVeil');if(v)v.remove();window.__hfT.closeSheet();window.__hfT.open('approvals','ok1')});await wait(800);
