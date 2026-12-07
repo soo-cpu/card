@@ -334,6 +334,15 @@ body.cs-cust .fbbtn{display:none}@media print{#askFab,#askVeil{display:none!impo
 .cf-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .cf-row{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}.cf-row:first-child{border-top:0}
 .cf-l{min-width:0}.cf-l b{display:block}.cf-l small{color:var(--sub);word-break:keep-all}.cf-r{white-space:nowrap;text-align:right}
+/* 다음 지시 2026-12-07 v0 (화면 쪽): 결재서 틀 — 종이가 다 그려질 때까지 글자 먼저 보여 줌 (빈 화면 없음) */
+.apwrap{position:relative}.apskel{position:absolute;inset:0;z-index:2;overflow:hidden;border-radius:8px;background:#e9e9e9;padding:10px;box-sizing:border-box;font-family:"Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;color:#111}
+.apskel.late{animation:apskIn .2s .2s both}@keyframes apskIn{from{opacity:0}to{opacity:1}}
+.apsk-pg{background:#fff;max-width:794px;margin:0 auto;padding:18px 16px;box-sizing:border-box;min-height:100%}.apsk-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+.apsk-h{font-size:22px;letter-spacing:.2em;margin-top:10px;white-space:nowrap}.apsk-ap{border-collapse:collapse}.apsk-ap th,.apsk-ap td{border:1px solid #333;font-size:11px;text-align:center;padding:2px 4px;min-width:44px}.apsk-ap th{background:#f2f2f2}.apsk-ap td.sg{height:36px}
+.apsk-t{width:100%;border-collapse:collapse}.apsk-t td{border:1px solid #333;padding:6px 8px;font-size:13px}.apsk-t td.lb{background:#f2f2f2;width:84px;text-align:center;font-weight:700;white-space:nowrap}
+.apsk-ln{height:10px;border-radius:4px;background:linear-gradient(90deg,#eee 0,#f7f7f7 40%,#eee 80%);background-size:300% 100%;animation:apskSh 1.4s linear infinite;margin:10px 0}@keyframes apskSh{from{background-position:100% 0}to{background-position:0 0}}
+.apsk-msg{text-align:center;color:#555;font-size:13px;margin:16px 0 0}@media (prefers-reduced-motion:reduce){.apsk-ln,.apskel.late{animation:none}}
+.apwrap[data-apready="1"] .apskel{display:none}button[data-ppwait]{opacity:.6;cursor:progress}
 #cfMonthT th.num{text-align:right}.cfm-mb{display:none}.cfm-ms{display:none}@media(max-width:640px){#cfMonthT{font-size:11.5px}#cfMonthT th,#cfMonthT td{padding:7px 4px}#cfMonthT .cfm-c6{display:none}.cfm-mb{display:block;max-width:64px}.cfm-ml{display:none}.cfm-ms{display:inline}#cfMonthT .pill{font-size:10.5px;padding:1px 6px}}.cfm-bar{height:8px;background:#F2F2F2;border-radius:4px;margin-top:4px;overflow:hidden}.cfm-bar i{display:block;height:100%;border-radius:4px}.cfm-row:hover td,.cfm-row:focus td{background:#D1E3F3}.cf-in{color:#1565C0}.cf-out{color:#C62828}
 </style>
 
@@ -6757,7 +6766,7 @@ function printHTML(body,css,title,onFail,page){
 function apPrintNow(a){if(!a)return;const html=apPaperDoc(a);const css=(html.match(/<style>([\s\S]*?)<\/style>/)||[])[1]||"";const body=(html.match(/<body>([\s\S]*)<\/body>/)||[])[1]||"";
   const title=(a.kind||"결재").replace(/\s*\(.*\)$/,"")+" "+(a.title||"").slice(0,30);
   try{knock("열람",{what:"결재 서류 출력",target:title})}catch(e){}
-  printHTML(body,css,title,()=>{toast("이 화면에서는 인쇄 창이 막혀 있어요 · PDF로 열어 드릴게요 (PDF 화면의 인쇄 버튼)");apPreview(a);const f=document.getElementById("ppFrame");let ok=0;const go=()=>{if(ok)return;ok=1;apPdf(a)};if(f)f.addEventListener("load",()=>setTimeout(go,300),{once:true});setTimeout(go,2500)})}
+  printHTML(body,css,title,()=>{toast("이 화면에서는 인쇄 창이 막혀 있어요 · PDF로 열어 드릴게요 (PDF 화면의 인쇄 버튼)");apLibs().catch(()=>{});apPreview(a).then(()=>apPdf(a))})}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-apprint]");if(!t)return;e.preventDefault();const a=apById(t.dataset.apprint);if(a)apPrintNow(a)});
 
 // 2) 결재란 사인 (최윤수·신혜현): 본인과 관리자만 등록·변경 · 다른 직원은 못 봄(대표 전용 저장소 seal, 본인 칸 acct/본인)
@@ -7089,11 +7098,53 @@ function apBoxes(a){const dt=apDay;
       else B[2][1]={n:"최윤수",d:dt(first.at)}}}
   return B}
 // 화면 기록 줄: 결재란 순서대로 (누른 계정·대결 글자 없음)
-function apHistHTML(d){const B=apBoxes(d).slice(1).filter(b=>b[1]);const notes=(d.history||[]).filter(h=>h.note);return B.map(b=>`<div class="muted">${esc(b[1].d)} · ${esc(b[0])} ${esc(b[1].n)}${b[1].s?` <img src="${b[1].s}" alt="사인" style="height:22px;vertical-align:middle;background:#fff;border-radius:3px">`:""}</div>`).join("")+notes.map(h=>`<div class="muted">의견 (${esc(apBase(h.name)||"")}): ${esc(h.note)}</div>`).join("")+((d.history||[]).some(h=>h.result==="건너뜀")?'<div class="muted">검토 건너뜀</div>':"")}
+function apHistHTML(d){const B=apBoxes(d).slice(1).filter(b=>b[1]);const notes=(d.history||[]).filter(h=>h.note);return B.map(b=>`<div class="muted">${esc(b[1].d)} · ${esc(b[0])} ${esc(b[1].n)}${b[1].s?` <img src="${apSigNow(b[1].s)}" data-apsig="${apSigRef(b[1].s)}" alt="사인" decoding="async" style="height:22px;vertical-align:middle;background:#fff;border-radius:3px">`:""}</div>`).join("")+notes.map(h=>`<div class="muted">의견 (${esc(apBase(h.name)||"")}): ${esc(h.note)}</div>`).join("")+((d.history||[]).some(h=>h.result==="건너뜀")?'<div class="muted">검토 건너뜀</div>':"")}
 function apDocNo(a){if(a.docNo)return a.docNo;const ym=String(a.createdAt||"").slice(0,7);if(!ym)return "";const L=(S.approvals||[]).filter(x=>String(x.createdAt||"").slice(0,7)===ym).sort((x,y)=>String(x.createdAt).localeCompare(String(y.createdAt)));const n=L.findIndex(x=>x.id===a.id)+1;return ym.slice(2,4)+"-"+ym.slice(5,7)+"-"+String(n>0?n:1).padStart(2,"0")}
-function apPaperDoc(a){const co=cfg("company")||{},st=(S.staff||[]).find(x=>x.uid&&x.uid===a.createdBy)||{},dt=apDay,nm=st.name||who(a.createdBy),coName=co.name||"주식회사 홈퍼니싱";
+// 다음 지시 2026-12-07 v0 (속도 · 화면 쪽): 결재 상세·종이 미리 보기를 목록에 이미 받은 값으로 바로 그림
+// ① 결재서 틀(글자 먼저) → ② 사인을 화면용으로 한 번만 작게(메모리, 저장 값 그대로) → ③ 종이 → ④ 다 그려진 뒤에만 출력·PDF 버튼 켬
+const AP_SIG=new Map(),AP_SIG_REF=[],AP_SIG_W=240,AP_SIG_H=150; // 240×150 = 결재란 칸(약 80×49px)의 3배 · 그보다 작으면 원본 그대로
+function apSigSmall(src){if(!src)return Promise.resolve(src);let o=AP_SIG.get(src);if(o)return o.p;
+  if(AP_SIG.size>300)AP_SIG.clear();o={s:"",p:null};AP_SIG.set(src,o);
+  o.p=new Promise(res=>{const im=new Image();let done=0;const fin=v=>{if(done)return;done=1;res(v)};
+    im.onload=()=>{let v=src;try{const w=im.naturalWidth,h=im.naturalHeight,k=Math.min(AP_SIG_W/w,AP_SIG_H/h);
+      if(w&&h&&k<1){const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(im,0,0,c.width,c.height);v=c.toDataURL("image/png")}}catch(e){v=src}
+      o.s=v;fin(v)};im.onerror=()=>{o.s=src;fin(src)};im.src=src;setTimeout(()=>fin(src),1500)});return o.p}
+const apSigNow=src=>{const o=src&&AP_SIG.get(src);return o&&o.s?o.s:src}; // 줄인 것이 있으면 그것, 아직이면 원본
+const apSigRef=src=>{let i=AP_SIG_REF.indexOf(src);if(i<0){if(AP_SIG_REF.length>300)AP_SIG_REF.length=0;i=AP_SIG_REF.push(src)-1}return i};
+function apSigPrep(a){return Promise.all(((a&&a.history)||[]).map(h=>h&&h.sig).filter(x=>sigOk(x)).map(apSigSmall))}
+function apSigFill(root){(root||document).querySelectorAll("img[data-apsig]").forEach(im=>{const src=AP_SIG_REF[+im.dataset.apsig];const v=src&&apSigNow(src);if(v&&im.getAttribute("src")!==v)im.src=v})}
+// 결재서 틀: 칸 배치만 회사 양식처럼, 글자는 목록에 있는 값(종류·제목·기안자·결재란 이름·날짜)만 · 사인 그림·금액 없음
+function apSkelHTML(a,late){a=a||{};let B=[];try{B=apBoxes(a)}catch(e){B=[["기안",null],["검토",null],["결재",null],["최종결재",null]]}
+  const t=String(a.kind||"결재").replace(/\s*\(.*\)$/,""),md=d=>d?String(d).slice(5,7).replace(/^0/,"")+" / "+String(d).slice(8,10).replace(/^0/,""):"/";
+  let nm="";try{nm=staffNameOfUid(a.createdBy)||who(a.createdBy)}catch(e){}
+  return `<div class="apskel${late?" late":""}" aria-busy="true" role="status" aria-label="결재 서류 그리는 중"><div class="apsk-pg"><div class="apsk-top"><b class="apsk-h">${esc(t)}</b><table class="apsk-ap"><tr><th rowspan="3">결<br><br>재</th>${B.map(b=>`<th>${esc(b[0])}</th>`).join("")}</tr><tr>${B.map(b=>`<td class="sg">${b[1]?esc(String(b[1].n||"").replace(/ \(반려\)$/,"")):""}</td>`).join("")}</tr><tr>${B.map(b=>`<td>${b[1]&&b[1].d?esc(md(b[1].d)):"/"}</td>`).join("")}</tr></table></div>
+  <table class="apsk-t"><tr><td class="lb">기 안 자</td><td>${esc(nm)}</td></tr><tr><td class="lb">기안일자</td><td>${esc(apDay(a.createdAt)||"")}</td></tr><tr><td class="lb">제　　목</td><td>${esc(a.title||"")}</td></tr><tr><td class="lb">상　　태</td><td>${esc(a.status||"결재 대기")}</td></tr></table>
+  <div class="apsk-ln" style="width:92%"></div><div class="apsk-ln" style="width:78%"></div><div class="apsk-ln" style="width:85%"></div><p class="apsk-msg">결재 서류를 그리는 중이에요…</p></div></div>`}
+const AP_DRAWN=new Set();let apDrawSeq=0;
+// f = 종이 iframe (부모 .apwrap 안) · 같은 iframe에 다시 그리면 앞의 것은 버림 · 돌려주는 약속은 다 그려지면 true
+function apPaperDraw(f,a){if(!f||!a)return Promise.resolve(false);const seq=f.__apSeq=++apDrawSeq,box=f.closest(".apwrap");
+  if(box){box.removeAttribute("data-apready");if(!box.querySelector(".apskel"))box.insertAdjacentHTML("afterbegin",apSkelHTML(a,AP_DRAWN.has(a.id)))}
+  f.removeAttribute("data-apready");
+  f.__apP=new Promise(res=>{let started=0;const live=()=>f.__apSeq===seq&&f.isConnected;
+    const go=()=>{if(started)return;started=1;if(!live())return res(false);let html="";try{html=apPaperDoc(a,{scr:1})}catch(e){html=""}
+      f.addEventListener("load",async()=>{if(!live())return res(false);
+        try{const d=f.contentDocument;await Promise.all([...(d?d.images:[])].map(im=>im.decode?im.decode().catch(()=>{}):0))}catch(e){}
+        requestAnimationFrame(()=>{if(!live())return res(false);AP_DRAWN.add(a.id);if(box)box.setAttribute("data-apready","1");f.dataset.apready="1";res(true)})},{once:true});
+      f.srcdoc=html};
+    apSigPrep(a).then(go,go);setTimeout(go,400)}); // 사인 줄이기가 늦으면 원본으로 먼저 그림
+  return f.__apP}
+// 종이가 다 그려질 때까지 출력·PDF 버튼 끔 ('준비 중')
+function apPpBtns(v,on){if(!v)return;v.querySelectorAll("[data-ppprint],[data-pppdf]").forEach(b=>{if(!b.dataset.pplabel)b.dataset.pplabel=b.textContent;b.disabled=!on;if(on){b.removeAttribute("data-ppwait");b.removeAttribute("aria-busy");b.textContent=b.dataset.pplabel}else{b.dataset.ppwait="1";b.setAttribute("aria-busy","true");b.textContent=b.dataset.pplabel+" 준비 중"}})}
+// PDF 도구는 한 번만 받음 (두 번 눌러도 다시 받지 않음)
+let apLibP=null;function apLibs(){if(window.html2canvas&&window.jspdf)return Promise.resolve();if(!apLibP)apLibP=(async()=>{if(!window.html2canvas)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");if(!window.jspdf)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js")})().catch(e=>{apLibP=null;throw e});return apLibP}
+// 결재 내용이 나중에 더 들어오면(사인·첨부·기록) 열린 상세·미리 보기의 종이·기록 줄만 다시 채움 (입력 칸은 그대로) — 불러오는 쪽에서 불러 씀
+function apDetailFill(id){const a=(S.approvals||[]).find(x=>x.id===id);if(!a)return false;let n=0;
+  if(sheet&&sheet.col==="approvals"&&sheet.id===id){const f=document.getElementById("apInline");if(f){apPaperDraw(f,a);n++}const h=document.getElementById("apHist");if(h){h.innerHTML=apHistHTML(a);apSigPrep(a).then(()=>apSigFill(h));n++}}
+  const v=document.getElementById("ppVeil");if(v&&v.dataset.id===id){const pf=document.getElementById("ppFrame");if(pf){apPpBtns(v,false);apPaperDraw(pf,a).then(ok=>{if(ok&&v.isConnected)apPpBtns(v,true)});n++}}
+  return n>0}
+function apPaperDoc(a,o){const sg=o&&o.scr?apSigNow:x=>x,co=cfg("company")||{},st=(S.staff||[]).find(x=>x.uid&&x.uid===a.createdBy)||{},dt=apDay,nm=st.name||who(a.createdBy),coName=co.name||"주식회사 홈퍼니싱";
   const wd=d=>{const t=new Date(String(d).slice(0,10)+"T00:00:00");return isNaN(t)?"":"일월화수목금토"[t.getDay()]},ymd=d=>{d=dt(d);return d?d.slice(0,4)+"년 "+(+d.slice(5,7))+"월 "+(+d.slice(8,10))+"일":"20　　년　　월　　일"};
-  const B=apBoxes(a),md=d=>d?String(d).slice(5,7).replace(/^0/,"")+" / "+String(d).slice(8,10).replace(/^0/,""):"/",apT=`<table class="ap"><tr><th rowspan="3" class="apl">결<br><br>재</th>${B.map(b=>`<th>${b[0]}</th>`).join("")}</tr><tr>${B.map(b=>`<td class="sg">${b[1]&&b[1].s?`<img src="${b[1].s}" alt="${esc(b[1].n)} 사인" style="display:block;margin:auto;max-width:21mm;max-height:13mm">`:b[1]?esc(b[1].n.replace(/ \(반려\)$/,""))+(/반려/.test(b[1].n)?'<br><small style="color:#c62828">반려</small>':""):""}</td>`).join("")}</tr><tr>${B.map(b=>`<td class="dd">${b[1]&&b[1].d?esc(md(b[1].d)):"/"}</td>`).join("")}</tr></table>`;
+  const B=apBoxes(a),md=d=>d?String(d).slice(5,7).replace(/^0/,"")+" / "+String(d).slice(8,10).replace(/^0/,""):"/",apT=`<table class="ap"><tr><th rowspan="3" class="apl">결<br><br>재</th>${B.map(b=>`<th>${b[0]}</th>`).join("")}</tr><tr>${B.map(b=>`<td class="sg">${b[1]&&b[1].s?`<img src="${sg(b[1].s)}" alt="${esc(b[1].n)} 사인" style="display:block;margin:auto;max-width:21mm;max-height:13mm">`:b[1]?esc(b[1].n.replace(/ \(반려\)$/,""))+(/반려/.test(b[1].n)?'<br><small style="color:#c62828">반려</small>':""):""}</td>`).join("")}</tr><tr>${B.map(b=>`<td class="dd">${b[1]&&b[1].d?esc(md(b[1].d)):"/"}</td>`).join("")}</tr></table>`;
   const L=Array.isArray(a.hqlines)&&a.hqlines.length?a.hqlines:Array.isArray(a.lines)?a.lines:[];
   const amt=num(a.amount)||L.reduce((t,l)=>t+num(l.amount),0),W=n=>num(n)?num(n).toLocaleString("ko-KR"):"";
   const kind=a.kind||"",g=KIND_GROUP[kind]||"pay";let title=kind.replace(/\s*\(.*\)$/,""),body="",pre="",foot="위와 같이 보고하오니 결재하여 주시기 바랍니다.";
@@ -7132,20 +7183,21 @@ ${foot?`<p class="ft">${foot}</p>`:""}<p class="dt">${ymd(a.createdAt)}</p><p cl
 <p class="meta">ⓒ HOME FURNISHING CO. all rights reserved. · 전자결재 ${esc(kind)} · ${esc(a.status||"결재 대기")} · 인트라넷에서 출력 ${esc(apDay(nowISO()))}</p></div></body></html>`}
 async function apPaper(a){const html=apPaperDoc(a);const ok=await download((a.kind||"결재").replace(/\s*\(.*\)$/,"")+" "+(a.title||"").slice(0,30)+" "+String(a.createdAt||"").slice(0,10)+".html",html);if(ok)toast("받은 파일을 열어 인쇄하거나 PDF로 저장하세요")}
 function apPreview(a){const old=document.getElementById("ppVeil");if(old)old.remove();const v=document.createElement("div");v.className="veil";v.id="ppVeil";v.style.zIndex=35;
-  v.innerHTML=`<div class="sheet" role="dialog" aria-label="종이 미리 보기" style="width:min(900px,100%)"><h3>종이 미리 보기 · ${esc(a.kind||"")} <span class="r" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm pri" type="button" data-ppprint="1">출력</button><button class="btn sm" type="button" data-pppdf="1">PDF 저장</button><button class="btn sm" type="button" data-ppclose="1">닫기</button></span></h3><p class="hint" style="margin:0">A4 한 장 · 결재란: 기안 / 검토 / 결재 / 최종결재 (이름·승인 날짜, 아직 안 한 칸은 빈칸)</p><iframe id="ppFrame" title="종이 미리 보기" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:8px;background:#e9e9e9"></iframe></div>`;
-  document.body.appendChild(v);const f=v.querySelector("#ppFrame");f.srcdoc=apPaperDoc(a);v.dataset.id=a.id}
+  v.innerHTML=`<div class="sheet" role="dialog" aria-label="종이 미리 보기" style="width:min(900px,100%)"><h3>종이 미리 보기 · ${esc(a.kind||"")} <span class="r" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm pri" type="button" data-ppprint="1">출력</button><button class="btn sm" type="button" data-pppdf="1">PDF 저장</button><button class="btn sm" type="button" data-ppclose="1">닫기</button></span></h3><p class="hint" style="margin:0">A4 한 장 · 결재란: 기안 / 검토 / 결재 / 최종결재 (이름·승인 날짜, 아직 안 한 칸은 빈칸)</p><div class="apwrap">${apSkelHTML(a,AP_DRAWN.has(a.id))}<iframe id="ppFrame" title="종이 미리 보기" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:8px;background:#e9e9e9;display:block"></iframe></div></div>`;
+  v.dataset.id=a.id;apPpBtns(v,false);document.body.appendChild(v);const f=v.querySelector("#ppFrame");return apPaperDraw(f,a).then(ok=>{if(ok&&v.isConnected)apPpBtns(v,true);return ok})}
 async function apPdf(a){const f=document.getElementById("ppFrame");if(!f)return;toast("PDF 만드는 중…");
-  try{if(!window.html2canvas)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");if(!window.jspdf)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  try{const lib=apLibs();if(f.__apP&&!f.dataset.apready)await f.__apP;await lib;
     const pg=f.contentDocument.getElementById("pg");const c=await window.html2canvas(pg,{scale:2,backgroundColor:"#ffffff",windowWidth:pg.scrollWidth});
     const pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4"});const w=210,h=Math.min(297,c.height*w/c.width);pdf.addImage(c.toDataURL("image/jpeg",.92),"JPEG",0,0,w,h);
     const blob=pdf.output("blob");const name=(a.kind||"결재").replace(/\s*\(.*\)$/,"")+" "+(a.title||"").slice(0,30)+" "+String(a.createdAt||"").slice(0,10)+".pdf";
     let dl2=null;try{dl2=await window.claude.use("downloads")}catch(e){}if(dl2){await dl2.save({filename:name,data:blob});toast("PDF를 저장했어요")}else{const u=URL.createObjectURL(blob);window.open(u,"_blank")}}
   catch(e){toast("PDF를 만들지 못했어요 · ‘출력’에서 PDF로 저장을 골라 주세요");try{apPaper(a)}catch(x){}}}
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-appreview],[data-ppprint],[data-pppdf],[data-ppclose],[data-apout]");if(!t)return;e.preventDefault();
-  if(t.dataset.apout){const a=apById(t.dataset.apout);if(!a)return;apPreview(a);const f=document.getElementById("ppFrame");let done=0;const go=()=>{if(done)return;done=1;apPdf(a)};if(f)f.addEventListener("load",()=>setTimeout(go,300),{once:true});setTimeout(go,2500);return}
+  if(t.dataset.apout){const a=apById(t.dataset.apout);if(!a)return;apLibs().catch(()=>{});apPreview(a).then(()=>apPdf(a));return}
   if(t.dataset.appreview){const a=apById(t.dataset.appreview);if(a)apPreview(a);return}
   const v=document.getElementById("ppVeil");if(!v)return;const a=apById(v.dataset.id);
   if(t.dataset.ppclose){v.remove();return}
+  if(t.disabled||t.dataset.ppwait)return; // 종이를 다 그리기 전에는 출력·PDF 안 됨
   if(t.dataset.ppprint){if(a)apPrintNow(a);return}
   if(t.dataset.pppdf&&a){apPdf(a)}});
 
@@ -7309,8 +7361,8 @@ function drawSheet(){
     const hist=apHistHTML(d);
     const ppr=id?`<button type="button" class="btn sm pri" data-apprint="${esc(id)}">출력</button> ${d.status==="승인"?`<button type="button" class="btn sm ok" data-apout="${esc(id)}">PDF 저장</button> `:""}<button type="button" class="btn sm" data-appreview="${esc(id)}">종이 미리 보기</button> <button type="button" class="btn sm" data-appaper="${esc(id)}">파일로 받기</button>`:"";
     const cdl=KIND_GROUP[d.kind]==="cert"&&d.status==="승인"?((me.admin?CERTS[id]:myCerts[id])?`<button type="button" class="btn ok sm" data-certdl="${esc(id)}">증명서 PDF 받기</button>`:`<span class="pill warn">발급 준비 중 (대표 화면이 열리면 만들어져요)</span>`):"";
-    setTimeout(()=>{const f=document.getElementById("apInline");if(f&&sheet&&sheet.id===id)f.srcdoc=apPaperDoc(d)},0);
-    apBox=`<details class="card" open style="padding:10px 12px"><summary style="cursor:pointer;font-weight:700">회사 양식 그대로 보기 <small class="muted">(서식 폴더 기안품의서·한글 양식 배치)</small></summary><iframe id="apInline" title="회사 양식" style="width:100%;height:min(1100px,80vh);border:1px solid var(--line);border-radius:8px;background:#e9e9e9;margin-top:8px"></iframe></details><div class="card" style="padding:12px 14px;display:grid;gap:8px">${amtLineHTML(d)}<div class="actions"><div>${pill(d.status||"결재 대기")} ${cdl} ${ppr} <span class="muted">기안 ${esc(who(d.createdBy))} · ${esc(apDay(d.createdAt))}</span></div></div>${lineHTML(d)}${hist}
+    setTimeout(()=>{if(!sheet||sheet.id!==id)return;const f=document.getElementById("apInline");if(f)apPaperDraw(f,d);apSigPrep(d).then(()=>{const h=document.getElementById("apHist");if(h)apSigFill(h)})},0);
+    apBox=`<details class="card" open style="padding:10px 12px"><summary style="cursor:pointer;font-weight:700">회사 양식 그대로 보기 <small class="muted">(서식 폴더 기안품의서·한글 양식 배치)</small></summary><div class="apwrap" style="margin-top:8px">${apSkelHTML(d,AP_DRAWN.has(id))}<iframe id="apInline" title="회사 양식" style="width:100%;height:min(1100px,80vh);border:1px solid var(--line);border-radius:8px;background:#e9e9e9;display:block"></iframe></div></details><div class="card" style="padding:12px 14px;display:grid;gap:8px">${amtLineHTML(d)}<div class="actions"><div>${pill(d.status||"결재 대기")} ${cdl} ${ppr} <span class="muted">기안 ${esc(who(d.createdBy))} · ${esc(apDay(d.createdAt))}</span></div></div>${lineHTML(d)}<div id="apHist" style="display:contents">${hist}</div>
     ${canDecide(d)?`<div class="f wide"><label for="decNote">결재 의견 (지금 차례: ${esc(curApprover(d))}${apOnceSteps(d).length>1?" · 한 번 승인하면 "+apOnceSteps(d).map(i=>d.aline[i].name).join("·")+" 칸이 함께 승인돼요":curApprover(d)==="신혜현"&&hasAline(d)?" · 최윤수 대표 계정으로 눌러요 (결재란에는 신혜현)":""})</label><input id="decNote" placeholder="예: 다음 주 발주 진행"></div><div style="display:flex;gap:8px;flex-wrap:wrap">${hasAline(d)&&curApprover(d)==="채진아"&&me.isOwner&&(staffByName("채진아")||{}).uid!==me.id?`<button class="btn ok" data-decide="승인">검토 넣기 (결재란에 채진아)</button><button class="btn" data-decide="건너뜀">검토 건너뛰기 (빈칸)</button>`:`<button class="btn ok" data-decide="승인">${apOnceSteps(d).length>1?"승인 ("+esc(apOnceSteps(d).map(i=>d.aline[i].name).join("·"))+" 두 칸 한 번에)":curApprover(d)==="신혜현"?"최종결재 (결재란에 신혜현)":"승인"}</button>`}<button class="btn bad" data-decide="반려">반려</button></div>`:(["결재 대기","결재 진행"].includes(d.status)?`<p class="hint" style="margin:0">지금 결재 차례: ${esc(curApprover(d))}. 인사 관리에서 계정이 연결된 사람과 대표만 결재할 수 있어요.</p>`:"")}</div>`;
     apBox=apTabsWrap(d,apBox);apAttCur=null;
   }
