@@ -28,7 +28,7 @@ const plain=h=>String(h||"").replace(/<style[\s\S]*?<\/style>/g,'').replace(/<[^
  async function open(who,ms){const p=await ctx.newPage();p.on('pageerror',e=>errs.push(who+': '+e.message));p.on('dialog',d=>{errs.push(who+' 대화상자('+d.type()+') '+d.message().slice(0,40));d.dismiss()});await p.addInitScript(`window.__MOCKUSER=${JSON.stringify(USERS[who])};window.__MOCKEXACT=true;`+MOCK+';'+CAP);await p.goto('http://hf.test/');await wait(ms||7000);return p}
  const go=async(p,h,ms)=>{await p.evaluate(x=>{location.hash=x},h);await wait(ms||900)};
  const openAp=async(p,id)=>{await p.evaluate(i=>{window.__hfT.closeSheet();window.__hfT.open('approvals',i)},id);await wait(1200)};
- const paper=p=>p.evaluate(()=>{const fr=document.getElementById('apInline');return fr?(fr.srcdoc||''):''});
+ const paper=p=>p.evaluate(()=>{const fr=document.getElementById('apInline');return fr?(fr.__apHtml||fr.srcdoc||''):''});
  const sheetText=p=>p.evaluate(()=>{const f=document.querySelector('.sheet');return f?f.innerText:''});
  const printOf=async p=>{await p.evaluate(()=>{window.__printed=[]});const bt=p.locator('.sheet [data-apprint]').first();if(!(await bt.count()))return '';await bt.click();await wait(800);return p.evaluate(()=>window.__printed.slice(-1)[0]||'')};
 

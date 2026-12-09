@@ -48,7 +48,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
   await wait(2500);const s1=await snap(P);const d1=diff(s0,s1);const B1=blobs.length;
   const tapped=await P.evaluate(()=>{const im=document.querySelector('#fileList img[data-lazyimg]');if(!im)return 'none';im.click();return im.getAttribute('src')||''});await wait(800);const B2=blobs.length;
   ok(tag+': 결재 상세를 열 때 첨부 사진 원본을 받지 않음 · 사진을 누르면 그때 받음',B1===0&&/\/_blob\/as_img1/.test(tapped)&&B2>=1,{B1,B2,tapped});
-  const pv=await P.evaluate(async()=>{const b=document.querySelector('[data-appreview]');if(!b)return null;const t0=performance.now();b.click();const t1=performance.now();let f=null;for(let i=0;i<60;i++){f=document.getElementById('ppFrame');if(f&&f.srcdoc&&/<th>/.test(f.srcdoc))break;await new Promise(r=>setTimeout(r,50))}return {ms:t1-t0,html:f?(f.srcdoc||''):''}});
+  const pv=await P.evaluate(async()=>{const b=document.querySelector('[data-appreview]');if(!b)return null;const t0=performance.now();b.click();const t1=performance.now();let f=null;for(let i=0;i<60;i++){f=document.getElementById('ppFrame');if(f&&/<th>/.test(f.__apHtml||f.srcdoc||''))break;await new Promise(r=>setTimeout(r,50))}return {ms:t1-t0,html:f?(f.__apHtml||f.srcdoc||''):''}});
   await wait(1500);const s2=await snap(P);const d2=diff(s1,s2);
   // 첨부 탭 (사진·드라이브 이름이 먼저 보이고, 저장소 읽기는 열람 기록 1번뿐)
   const at=await P.evaluate(()=>{const v=document.getElementById('ppVeil');if(v)v.remove();const b=document.querySelector('[data-aptab="att"]');if(!b)return null;b.click();const L=[...document.querySelectorAll('[data-apatt]')].map(x=>x.innerText.replace(/\s+/g,' '));return L});
@@ -71,7 +71,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
  // 결재 목록(전체)이 아직 안 내려왔을 때 알림 등에서 결재 하나를 열면: 그 한 건만 읽어 바로 보여 줌 (빈 창 없음)
  for(const who of ['admin','jjh','bom']){const P=await open(who,who==='admin'?9000:7000,'window.__DELAYAP=60000;');const tag=USERS[who].name;const TID=who==='bom'?'b1':'t1';
   const s0=await snap(P);const r=await P.evaluate(TID=>{window.__hfT.closeSheet();window.__hfT.open('approvals',TID);return window.__hfT.S().approvals.length},TID);await wait(1500);
-  const info=await P.evaluate(()=>{const sh=document.querySelector('#veil .sheet');return {t:sh?sh.innerText:'',paper:(document.getElementById('apInline')||{}).srcdoc||''}});const d=diff(s0,await snap(P));
+  const info=await P.evaluate(()=>{const sh=document.querySelector('#veil .sheet');return {t:sh?sh.innerText:'',paper:(()=>{const f=document.getElementById('apInline')||{};return f.__apHtml||f.srcdoc||''})()}});const d=diff(s0,await snap(P));
   ok(tag+': 결재 목록 오기 전에 연 결재 — 그 한 건만 읽어 제목·결재란이 보임 (빈 창 아님)',r===0&&/(속도 시험 결재|쌓인 결재 1)/.test(info.t)&&/최종결재/.test(info.paper)&&d.gets.filter(x=>/^approvals\//.test(x)).length===1&&!d.subs.includes('approvals'),{r,t:info.t.slice(0,120),d});
   ok(tag+': 그때도 대결 글자 없음',!/대결/.test(info.t+info.paper));
   ok(tag+': 한 건 창 문서번호는 저장된 번호 그대로',/26-11-7[78]/.test(info.paper),info.paper.match(/\d\d-\d\d-\d\d/));

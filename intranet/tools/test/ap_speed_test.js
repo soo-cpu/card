@@ -131,7 +131,7 @@ async function run(profName,who,sigs){const P=PROFILES[profName];const t0=Date.n
    const tShown=await until(()=>document.getElementById('ppVeil'),30000);
    const tDoc=await until(()=>{const f=document.getElementById('ppFrame');const d=f&&f.contentDocument;return d&&d.getElementById('pg')&&d.readyState==='complete'&&d.images&&[...d.images].every(i=>i.complete)},60000);
    await raf();await raf();const tPaint=performance.now();const f=document.getElementById('ppFrame');const imgs=f?[...f.contentDocument.images].map(i=>i.src.length):[];
-   const lt=window.__lt.filter(x=>x[0]>=t0);return {shown:Math.round(tShown-t0),doc:Math.round(tDoc-t0),paint:Math.round(tPaint-t0),srcdocKB:Math.round((f&&f.srcdoc||'').length/1024),imgs:imgs.length,imgKB:Math.round(imgs.reduce((t,x)=>t+x,0)/1024),longN:lt.length,longMs:Math.round(lt.reduce((t,x)=>t+x[1],0)),io:window.__ioStat()}},id);
+   const lt=window.__lt.filter(x=>x[0]>=t0);return {shown:Math.round(tShown-t0),doc:Math.round(tDoc-t0),paint:Math.round(tPaint-t0),srcdocKB:Math.round((f&&(f.__apHtml||f.srcdoc)||'').length/1024),imgs:imgs.length,imgKB:Math.round(imgs.reduce((t,x)=>t+x,0)/1024),longN:lt.length,longMs:Math.round(lt.reduce((t,x)=>t+x[1],0)),io:window.__ioStat()}},id);
   await wait(P.io?1500:600);pap.ioAfter=await p.evaluate(()=>window.__ioStat());
   await p.evaluate(()=>{const c=document.querySelector('[data-ppclose]');if(c)c.click()});
   R.push({id,detail:det,paper:pap,net:NET.filter(n=>n.phase==='detail:'+id||n.phase==='paper:'+id)});

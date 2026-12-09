@@ -53,8 +53,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
   ok('기록 줄 사인도 작은 것으로 채움',inl.hist.length===2&&inl.hist.every(i=>i.len<=SIG2.length),inl.hist);
   ok('결재란 글자: 기안·검토·결재·최종결재 · 대결 글자 없음',/기안/.test(inl.txt)&&/검토/.test(inl.txt)&&/최종결재/.test(inl.txt)&&!/대결/.test(inl.txt));
   // ── 종이 미리 보기: 누른 순간 버튼 꺼짐 + 틀 ──
-  const pv=await A.evaluate(()=>{document.querySelector('.sheet [data-appreview]').click();const v=document.getElementById('ppVeil');const B=[...v.querySelectorAll('[data-ppprint],[data-pppdf]')].map(b=>({dis:b.disabled,txt:b.textContent}));const sk=v.querySelector('.apskel');return {B,sk:!!sk&&getComputedStyle(sk).display!=='none',txt:sk?sk.innerText:''}});
-  ok('미리 보기: 누른 즉시 결재서 틀 보임',pv.sk&&/종이 속도 시험/.test(pv.txt),pv);
+  const pv=await A.evaluate(()=>{document.querySelector('.sheet [data-appreview]').click();const v=document.getElementById('ppVeil');const B=[...v.querySelectorAll('[data-ppprint],[data-pppdf]')].map(b=>({dis:b.disabled,txt:b.textContent}));const sk=v.querySelector('.apskel');const f=v.querySelector('#ppFrame');const pd=f&&f.dataset.apready&&f.contentDocument&&f.contentDocument.getElementById('pg');return {B,sk:!!sk&&getComputedStyle(sk).display!=='none',txt:sk?sk.innerText:'',paper:pd?pd.innerText:''}});
+  // v0.99-59: 종이를 바로 써 넣으므로 누른 그 순간 종이가 이미 보일 수 있음 — 틀이든 종이든 같은 순간 보이면 통과
+  ok('미리 보기: 누른 즉시 결재서 틀 또는 종이 보임',(pv.sk&&/종이 속도 시험/.test(pv.txt))||/종이 속도 시험/.test(pv.paper),pv);
   ok('미리 보기: 다 그려지기 전 출력·PDF 버튼 꺼짐 + "준비 중"',pv.B.length===2&&pv.B.every(b=>b.dis&&/준비 중/.test(b.txt)),pv.B);
   const t2=await waitReady(A,'#ppFrame',6000);ok('미리 보기: 종이 다 그려짐 '+t2+'ms (<2000)',t2>=0&&t2<2000,t2);
   await wait(100);const pv2=await A.evaluate(()=>[...document.querySelectorAll('#ppVeil [data-ppprint],#ppVeil [data-pppdf]')].map(b=>({dis:b.disabled,txt:b.textContent})));
@@ -90,7 +91,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
   ok('직원(정진혁): 상세 여는 즉시 결재서 틀',s.sk&&/종이 속도 시험/.test(s.txt),s);
   ok('직원(정진혁): 틀에 금액·원가·마진 글자 없음',!/1,250,000|원가|마진|성과금/.test(s.txt),s.txt);
   const t=await waitReady(J,'#apInline',6000);ok('직원(정진혁): 종이 다 그려짐 '+t+'ms',t>=0&&t<2000,t);
-  await J.evaluate(()=>document.querySelector('.sheet [data-appreview]').click());const jb=await J.evaluate(()=>[...document.querySelectorAll('#ppVeil [data-ppprint],#ppVeil [data-pppdf]')].map(b=>b.disabled));
+  const jb=await J.evaluate(()=>{document.querySelector('.sheet [data-appreview]').click();return [...document.querySelectorAll('#ppVeil [data-ppprint],#ppVeil [data-pppdf]')].map(b=>b.disabled)});// 누른 그 순간(같은 실행 안)
   ok('직원(정진혁): 미리 보기 버튼도 처음엔 꺼짐',jb.length===2&&jb.every(Boolean),jb);
   const t3=await waitReady(J,'#ppFrame',6000);await wait(100);ok('직원(정진혁): 다 그려진 뒤 버튼 켜짐',t3>=0&&(await J.evaluate(()=>[...document.querySelectorAll('#ppVeil [data-ppprint],#ppVeil [data-pppdf]')].every(b=>!b.disabled))));
   ok('새 창(window.open) 안 열림',!(await J.evaluate(()=>window.__opened||0)));

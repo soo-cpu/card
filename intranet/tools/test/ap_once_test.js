@@ -36,7 +36,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
  const text=p=>p.evaluate(()=>document.body.innerText);
  const openAp=async(p,id)=>{await p.evaluate(i=>{window.__hfT.closeSheet();window.__hfT.open('approvals',i)},id);await wait(900)};
  // 열린 결재 서류 창: 버튼·글·회사 양식(출력과 같은 양식)
- const sheetInfo=p=>p.evaluate(()=>{const f=document.getElementById('sheetForm')||document.querySelector('.sheet');const fr=document.getElementById('apInline');return {btn:[...document.querySelectorAll('[data-decide]')].map(x=>x.dataset.decide+':'+x.textContent.trim()),text:f?f.innerText:'',paper:fr?(fr.srcdoc||''):'',html:f?f.innerHTML:''}});
+ const sheetInfo=p=>p.evaluate(()=>{const f=document.getElementById('sheetForm')||document.querySelector('.sheet');const fr=document.getElementById('apInline');return {btn:[...document.querySelectorAll('[data-decide]')].map(x=>x.dataset.decide+':'+x.textContent.trim()),text:f?f.innerText:'',paper:fr?(fr.__apHtml||fr.srcdoc||''):'',html:f?f.innerHTML:''}});
  const press=async(p,v)=>{await p.locator('[data-decide="'+v+'"]').first().click();await wait(1200)};
  const paperBoxes=html=>{const m=html.replace(/<style[\s\S]*?<\/style>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');return m};
 
