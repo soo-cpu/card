@@ -13,6 +13,9 @@
 - [홈페이지](https://soo-cpu.github.io/card/site/): 회사 소개, 안심 약속, 실적, 자주 묻는 질문, 상담 신청, 오시는 길
 - [시공 사례](https://soo-cpu.github.io/card/site/works/)
 - [아파트 단지별 사례](https://soo-cpu.github.io/card/site/apt/): 구리역 롯데캐슬 시그니처 37평, 구의현대 2단지 32평, 고덕 배재현대 36평 주방, 구리 갈매 상업 사무실
+- [구리 인테리어](https://soo-cpu.github.io/card/site/area/guri/): 구리 본사·매장, 구리 시공 사례, 비용·기간·결제 안내
+- [남양주 인테리어(다산·별내)](https://soo-cpu.github.io/card/site/area/namyangju/): 시공 지역, 매장 오는 길(다산역에서 한 정거장)
+- [관공서·학교 인테리어](https://soo-cpu.github.io/card/site/area/public/): 주식회사 홈퍼니싱 실적, 면허, 지명원
 - [1분 간편 견적](https://soo-cpu.github.io/card/estimate/)
 
 ## 외부 채널
