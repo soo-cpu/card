@@ -1,7 +1,7 @@
 # 단지별 시공 페이지 생성기 (2026-11-24 v0). 실행: python3 gen_apt.py /home/user/card
 import sys, os, json, html
 ROOT = sys.argv[1]
-BASE = "https://soo-cpu.github.io/card"
+BASE = "https://artico-studio.com"
 EST = BASE + "/estimate/?src=apt-"
 VER = "단지별 페이지 2026-11-24 v0"
 

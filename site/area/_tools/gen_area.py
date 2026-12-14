@@ -2,7 +2,7 @@
 # 내용은 홈페이지·블로그에 이미 공개된 사실만 씁니다. 새 사례가 생기면 AREAS 의 cases / posts 에 한 줄 추가.
 import sys, os, json, html
 ROOT = sys.argv[1]
-BASE = "https://soo-cpu.github.io/card"   # 도메인 연결 뒤 이 주소만 바꾸고 다시 실행
+BASE = "https://artico-studio.com"   # 도메인 연결 뒤 이 주소만 바꾸고 다시 실행
 EST = BASE + "/estimate/?src=area-"
 VER = "지역 페이지 2026-12-13 v0"
 BRAND = "아르띠꼬스튜디오(주식회사 홈퍼니싱)"

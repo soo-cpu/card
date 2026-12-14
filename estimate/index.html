@@ -3,7 +3,7 @@
 <title>아르띠꼬 간편 견적</title>
 <meta name="description" content="아르띠꼬스튜디오(주식회사 홈퍼니싱) | 실내건축공사업 등록 업체 · 상담 1566-5904">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://soo-cpu.github.io/card/estimate/">
+<meta property="og:url" content="https://artico-studio.com/estimate/">
 <meta property="og:site_name" content="아르띠꼬스튜디오(주식회사 홈퍼니싱)">
 <meta property="og:title" content="아르띠꼬 간편 견적 · 주식회사 홈퍼니싱">
 <meta property="og:description" content="1분이면 우리 집 공사비 범위를 먼저 확인해요. 실내건축공사업 등록 업체 · 2014년부터 · 상담 1566-5904">
@@ -568,7 +568,7 @@ if(MODE!=="quote"){
 }
 const CHANNELS=[["네이버 플레이스","상담·방문 예약","https://naver.me/GL8bt4G4"],["블로그","시공 사례","https://blog.naver.com/artico_studio"],
   ["오늘의집","포트폴리오·견적","https://o2o.ohou.se/partner/myhome/13553169"],["인스타그램","작업 사진","https://www.instagram.com/artico_design.studio"],
-  ["유튜브","시공 영상","https://www.youtube.com/channel/UCB1J5nJuUoEYwXYvhJD82ew"],["홈페이지","회사 소개·시공 사례","https://soo-cpu.github.io/card/site/"]];
+  ["유튜브","시공 영상","https://www.youtube.com/channel/UCB1J5nJuUoEYwXYvhJD82ew"],["홈페이지","회사 소개·시공 사례","https://artico-studio.com/"]];
 $("chan").innerHTML=CHANNELS.filter(c=>c[2]).map(([n,s,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}<small>${s}</small></a>`).join("");
 if(!priceOk(window.__PRICE)&&PRICE_URL)fetch(PRICE_URL).then(r=>r.json()).then(p=>{if(priceOk(p)){PRICE=p;if(st.py){drawStyles();if(st.preset)render()}}}).catch(()=>{});
 

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://artico-studio.com/sitemap.xml
