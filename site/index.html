@@ -208,9 +208,14 @@ dialog button{position:fixed;top:14px;right:14px;width:44px;height:44px;border:0
 </header>
 
 <main id="top">
-<!-- 첫 화면 사진: images/hero.jpg (세로 사진 권장, 1200px). images/hero-vertical.mp4 / hero-wide.mp4 를 넣으면 소리 없이 자동 반복되는 영상으로 바뀜 -->
+<!-- 첫 화면 사진: images/hero-ceo(.webp/.jpg 세로 1080) · hero-ceo-wide(PC 가로 1600). images/hero-vertical.mp4 / hero-wide.mp4 를 넣으면 소리 없이 자동 반복되는 영상으로 바뀜 -->
 <section class="hero">
-  <img src="images/hero.jpg" alt="구리역 롯데캐슬 시그니처 복도" fetchpriority="high">
+  <picture>
+    <source media="(min-width:860px)" type="image/webp" srcset="images/hero-ceo-wide.webp">
+    <source media="(min-width:860px)" srcset="images/hero-ceo-wide.jpg">
+    <source type="image/webp" srcset="images/hero-ceo.webp">
+    <img src="images/hero-ceo.jpg" alt="아르띠꼬스튜디오 대표 상담 안내" width="1080" height="1920" fetchpriority="high" style="object-position:50% 12%">
+  </picture>
   <video id="heroVideo" muted autoplay loop playsinline preload="metadata" aria-hidden="true"></video>
   <div class="t">
     <div class="en">Interior · Design · Since 2014</div>

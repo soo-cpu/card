@@ -10,7 +10,7 @@ def fix(m):
     if re.match(r"(?:[a-z][a-z0-9+.-]*:|#|/|$)", url, re.I):
         return m.group(0)
     return f'{attr}="site/{url}"'
-html = re.sub(r'\b(href|src)="([^"]*)"', fix, html)
+html = re.sub(r'\b(href|src|srcset)="([^"]*)"', fix, html)
 (root / "index.html").write_text(html, encoding="utf-8")
 (root / "llms.txt").write_text((root / "site/llms.txt").read_text(encoding="utf-8"), encoding="utf-8")
 print("index.html, llms.txt 만들었음")
