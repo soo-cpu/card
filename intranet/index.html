@@ -2,7 +2,7 @@
 <title>홈퍼니싱 인트라넷</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="robots" content="noindex,nofollow">
-<script>/* v0.99-64: 글꼴 파일이 첫 그림을 막지 않게 — PC는 화면을 그리면서 받고, 폰은 기기 글꼴로 보여 주다가 출력·증명서·안내장처럼 꼭 필요한 때만 받음(window.__hfFont) */(function(){var U="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap",P=null;window.__hfFont=function(){if(P)return P;P=new Promise(function(ok){try{var l=document.createElement("link");l.rel="stylesheet";l.href=U;l.onload=function(){ok(true)};l.onerror=function(){ok(false)};document.head.appendChild(l);setTimeout(function(){ok(false)},6000)}catch(e){ok(false)}});return P};if(!/iPhone|Android|Mobile/.test(navigator.userAgent||""))window.__hfFont()})();</script>
+<script>/* v0.99-64: 글꼴 파일이 첫 그림을 막지 않게 — PC는 화면을 그리면서 받고, 폰은 기기 글꼴로 보여 주다가 출력·증명서·안내장처럼 꼭 필요한 때만 받음(window.__hfFont) */(function(){var U="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap",P=null;window.__hfFont=function F(){if(P)return P;F.st="wait";P=new Promise(function(ok){var fin=function(v){if(F.st==="wait")F.st=v?"ok":"fail";ok(v)};try{var l=document.createElement("link");l.rel="stylesheet";l.href=U;l.onload=function(){fin(true)};l.onerror=function(){fin(false)};document.head.appendChild(l);setTimeout(function(){fin(false)},6000)}catch(e){fin(false)}});return P};if(!/iPhone|Android|Mobile/.test(navigator.userAgent||""))window.__hfFont()})();</script>
 <style>
 /* Layout: deep-navy side rail (top scroll row on phones) + white work area; each menu = summary chips, filter, list, detail sheet */
 :root{
@@ -1572,7 +1572,7 @@ async function driveFolder(){if(!sheet||sheet.col!=="customers")return;const d=O
     toast("폴더를 만들었어요"+(copied?" · 도면 "+copied+"개 복사":"")+(fail?" · "+fail+"개 실패":"")+" · 저장을 눌러 주세요")}
   catch(e){toast("폴더를 만들지 못했어요: "+((e&&(e.code||e.message))||"알 수 없음"))}}
 document.addEventListener("click",e=>{if(e.target.closest("[data-gdf]"))driveFolder()});
-async function payslip(st,h,ym){await cvFonts();const W=1240,H=1754,F=cvFont,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#1F4E79";x.fillRect(0,0,W,14);
+async function payslip(st,h,ym){await cvFonts(payslip,st,h);const W=1240,H=1754,F=cvFont,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#1F4E79";x.fillRect(0,0,W,14);
   const [yy,mm]=ym.split("-"),mo=num(h.monthly),acct=String(h.account||"").replace(/\s/g,""),mask=acct?"****"+acct.slice(-4):"";
   x.fillStyle="#111";x.textAlign="center";x.font=F(56,1);x.fillText("급 여 명 세 서",W/2,170);x.font=F(28);x.fillText(yy+"년 "+num(mm)+"월분",W/2,225);
   x.textAlign="left";let y=300;const box=(rows,title)=>{x.fillStyle="#203864";x.fillRect(100,y,W-200,46);x.fillStyle="#fff";x.font=F(24,1);x.fillText(title,120,y+32);y+=46;rows.forEach((r,i)=>{x.strokeStyle="#BFBFBF";x.strokeRect(100,y,W-200,56);x.fillStyle=i%2?"#F2F2F2":"#fff";x.fillRect(101,y+1,W-202,54);x.fillStyle="#203864";x.font=F(24,1);x.fillText(r[0],130,y+37);x.fillStyle="#111";x.font=F(24,r[2]);x.textAlign="right";x.fillText(r[1],W-130,y+37);x.textAlign="left";y+=56});y+=36};
@@ -1637,7 +1637,7 @@ function pdfFromJpeg(b64,W,H,PW,PH){const bin=atob(b64),img=new Uint8Array(bin.l
   obj(5,()=>add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));const xref=len;let t=`xref\n0 6\n0000000000 65535 f \n`;for(let i=1;i<=5;i++)t+=String(offs[i]).padStart(10,"0")+" 00000 n \n";add(t+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts,{type:"application/pdf"})}
 async function certMake(ap){const st=ap.__staff||S.staff.find(s=>s.uid&&s.uid===ap.createdBy);if(!st||!SEAL)return null;const h=S.hr.find(x=>x.id===st.id)||{},co=cfg("company")||{};const kind=ap.certType||"재직증명서";
-  try{await hfFontNeed()}catch(e){}try{await document.fonts.load("700 40px 'Noto Sans KR'");await document.fonts.load("400 24px 'Noto Sans KR'")}catch(e){}
+  try{await hfFontNeed([certMake,st,h,co,ap])}catch(e){}try{await document.fonts.load("700 40px 'Noto Sans KR'");await document.fonts.load("400 24px 'Noto Sans KR'")}catch(e){}
   const W=1240,H=1754,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);const F=(sz,b)=>`${b?"700":"400"} ${sz}px 'Noto Sans KR','Malgun Gothic',sans-serif`;
   x.fillStyle="#1F4E79";x.fillRect(0,0,W,14);x.fillStyle="#111";x.textAlign="center";x.font=F(64,1);x.fillText(kind.split("").join(" "),W/2,230);
   const T=todayStr(),rows=[["성 명",st.name],["생 년 월 일",h.birth||""],["주 소",h.addr||""],["소 속",coGet("name")+(st.dept?" · "+st.dept:"")],["직 위",[st.pos,st.title].filter(Boolean).join(" / ")],[kind==="경력증명서"?"근 무 기 간":"재 직 기 간",(st.joined||"")+" ~ "+(kind==="경력증명서"&&st.left?st.left:(st.left||"현재"))],["용 도",ap.purpose||""],["제 출 처",ap.submitTo||""]];
@@ -3230,10 +3230,23 @@ function pdfFromJpegs(list,W,H,PW,PH){const enc=new TextEncoder(),parts=[],offs=
   return new Blob(parts,{type:"application/pdf"})}
 async function pdfSave(blob,name){try{const dl=await window.claude.use("downloads");if(dl){await dl.save({filename:name,data:blob});return}}catch(e){}const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 const cvFont=(sz,b)=>`${b?"700":"400"} ${sz}px 'Noto Sans KR','Malgun Gothic',sans-serif`;
-async function cvFonts(){try{await hfFontNeed()}catch(e){}try{await document.fonts.load("700 40px 'Noto Sans KR'");await document.fonts.load("400 24px 'Noto Sans KR'")}catch(e){}}
-// v0.99-64: 폰은 글꼴을 처음부터 받지 않으므로, 캔버스 출력(증명서·명세서·안내장) 직전에 받아 화면에 쓰인 글자까지 준비될 때를 기다림 (최대 5초 · 예전과 같은 글꼴로 나오게)
-let hfFontDone=null;function hfFontNeed(){if(hfFontDone)return hfFontDone;hfFontDone=(async()=>{const first=!(document.fonts&&document.fonts.check&&document.fonts.check("400 24px 'Noto Sans KR'","가"));try{if(window.__hfFont)await window.__hfFont()}catch(e){}if(!first)return;
-  try{const t=String(document.body.innerText||"").slice(0,6000)+"가나다라마바사아자차카타파하 0123456789";await Promise.race([Promise.all(["400","700"].map(w=>document.fonts.load(w+" 24px 'Noto Sans KR'",t))),new Promise(r=>setTimeout(r,5000))])}catch(e){}})();return hfFontDone}
+async function cvFonts(...a){try{await hfFontNeed(a)}catch(e){}try{await document.fonts.load("700 40px 'Noto Sans KR'");await document.fonts.load("400 24px 'Noto Sans KR'")}catch(e){}}
+// v0.99-64: 폰은 글꼴을 처음부터 받지 않으므로, 캔버스 출력(증명서·명세서·안내장)·인쇄 직전에 받아 실제 그릴 글자까지 준비될 때를 기다림 (최대 6초 · 못 받으면 기기 글꼴로 그대로 진행)
+//  · 글꼴 시트가 실제로 적용됐는지는 document.fonts 에 'Noto Sans KR' 이 선언됐는지로 판정 (선언 전에는 fonts.check 가 true 를 돌려주므로 쓰지 않음)
+//  · 한글 글꼴은 글자 묶음별 파일이라, 그릴 글자(서류 내용·만드는 함수 안의 글귀·화면·입력 칸)를 넘겨 400·500·700 굵기로 받음
+const hfFontSeen=new Set(),HF_FONT_W=["400","500","700"];
+function hfFontDeclared(){try{for(const f of document.fonts)if(/Noto Sans KR/.test(f.family))return true}catch(e){}return false}
+function hfFontStr(v){try{if(v==null)return"";if(Array.isArray(v))return v.map(hfFontStr).join(" ");if(typeof v==="function")return Function.prototype.toString.call(v).slice(0,300000);if(typeof v==="string")return v.slice(0,300000);return String(JSON.stringify(v)||"").slice(0,300000)}catch(e){return""}}
+function hfFontNew(raw){let t="";const add=new Set();for(const ch of String(raw||""))if(ch>" "&&!hfFontSeen.has(ch)&&!add.has(ch)){add.add(ch);t+=ch}return t}
+function hfFontText(extra){let s=hfFontStr(extra)+" 가나다라마바사아자차카타파하 0123456789 ";try{s+=String(document.body.innerText||"").slice(0,6000)}catch(e){}
+  try{document.querySelectorAll("input,textarea").forEach(e=>{if(e.type!=="password"&&e.type!=="file")s+=" "+String(e.value||"").slice(0,2000)})}catch(e){}try{s+=" "+hfFontStr(cfg("company"))}catch(e){}return s}
+function hfFontNeed(extra,cap){let tm;const lim=new Promise(r=>{tm=setTimeout(()=>r(false),cap||6000)});
+  const job=(async()=>{try{if(window.__hfFont)await window.__hfFont()}catch(e){}if(!hfFontDeclared())return false;
+    const t=hfFontNew(hfFontText(extra));if(!t)return true;await Promise.all(HF_FONT_W.map(w=>document.fonts.load(w+" 24px 'Noto Sans KR'",t)));for(const ch of t)hfFontSeen.add(ch);return true})().catch(()=>false);
+  return Promise.race([job,lim]).then(v=>{clearTimeout(tm);return v},()=>{clearTimeout(tm);return false})}
+// 인쇄 직전: 기다릴 것이 없으면 true (글꼴 시트를 못 받았거나, 인쇄할 글자가 이미 다 준비됨) → 예전처럼 바로 인쇄
+function hfFontReady(txt){try{const F=window.__hfFont;if(!F||!document.fonts)return true;if(!hfFontDeclared())return F.st==="fail";
+    const t=hfFontNew(txt);if(!t)return true;if(HF_FONT_W.every(w=>document.fonts.check(w+" 24px 'Noto Sans KR'",t))){for(const ch of t)hfFontSeen.add(ch);return true}return false}catch(e){return true}}
 // 견적 하한 마진 (HF 안에서만): 원가표 있는 품목 기준
 function qMargin(d){if(!canCost()||!COSTMAP||!Object.keys(COSTMAP).length)return null;const L=(d.items||[]).filter(l=>l.k&&num(COSTMAP[l.k]));if(!L.length)return null;
   const sale=L.reduce((t,l)=>t+Math.round(num(l.price)*num(l.q)),0),cost=L.reduce((t,l)=>t+Math.round(num(COSTMAP[l.k])*num(l.q)),0),rate=sale?Math.round((sale-cost)/sale*1000)/10:0,key="q|"+(d.qno||"")+"|"+num(d.amount);
@@ -3250,7 +3263,7 @@ const coOr=(k,v)=>(cfg("company")||{})[k]?v:"미입력";
 // 견적서 종류 (2026-11-06): 비어 있으면 프로젝트 분류·현장 구분으로 정함
 function qKind(d){if(d&&d.qkind)return d.qkind;const p=d&&d.pno?pjOf(d.pno):null;if(p&&p.cat)return p.cat;const st=d&&(S.sites||[]).find(x=>(d.pno&&x.pno===d.pno)||(d.code&&x.code===d.code));return (st&&st.type)||"주거"}
 async function qPrint(d){if(!(await coWarn("견적서")))return;if(qLocked(d)){toast("하한 마진 미달 견적은 대표 결재 뒤에 출력할 수 있어요 (HF에서 결재 요청)");return}
-  const L=d.items||[];await cvFonts();const W=1240,H=1754,F=cvFont,f=v=>num(v).toLocaleString("ko-KR"),pages=[];const per=22,np=Math.max(1,Math.ceil(L.length/per));
+  const L=d.items||[];await cvFonts(qPrint,d);const W=1240,H=1754,F=cvFont,f=v=>num(v).toLocaleString("ko-KR"),pages=[];const per=22,np=Math.max(1,Math.ceil(L.length/per));
   const net=L.length?L.reduce((t,l)=>t+Math.round(num(l.price)*num(l.q)),0):Math.round(num(d.amount)/1.1),vat=L.length?vat10(net):num(d.amount)-net,tot=net+vat;
   for(let pi=0;pi<np;pi++){const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#1F4E79";x.fillRect(0,0,W,14);
     let y=80;if(pi===0){x.fillStyle="#1F4E79";x.fillRect(80,44,56,56);x.fillStyle="#fff";x.textAlign="center";x.font=F(26,1);x.fillText("HF",108,82);x.textAlign="left";x.fillStyle="#1F4E79";x.font=F(22,1);x.fillText(coGet("brand")||"아르띠꼬 스튜디오",150,68);x.fillStyle="#666";x.font=F(15);x.fillText("HOME FURNISHING · "+coOr("tel",coGet("tel")),150,94);x.fillStyle="#111";x.textAlign="center";x.font=F(60,1);x.fillText(qKind(d)==="주거"?"견 적 서":"공 사 견 적 서",W/2,150);x.textAlign="left";
@@ -3892,7 +3905,7 @@ function qaDoc(d){const L=(d.items||[]).filter(l=>String(l.name||"").trim()),c=g
   return {cust:String(d.name||""),site:qaSite(d),qno:String(d.qno||""),date:d.d||todayStr(),work:String(d.work||""),kind:qKind(d),secs,direct,ind,disc,net,vat,tot:net+vat,file:qaFileName(d)}}
 async function qaPdf(d){if(!d)return;if(!(await coWarn("견적서")))return;if(qLocked(d)){toast("하한 마진 미달 견적은 대표 결재 뒤에 출력할 수 있어요 (HF에서 결재 요청)");return}
   const D=qaDoc(d);if(!D.secs.length&&!D.ind.length){toast("저장된 품목이 없어요 · 먼저 저장하세요");return}
-  await cvFonts();const W=1240,H=1754,F=cvFont,f=v=>Math.round(num(v)).toLocaleString("ko-KR"),pages=[],LOG=[];window.__qaPdfLog=LOG;let c,x,pn=0,y=0;
+  await cvFonts(qaPdf,d,D);const W=1240,H=1754,F=cvFont,f=v=>Math.round(num(v)).toLocaleString("ko-KR"),pages=[],LOG=[];window.__qaPdfLog=LOG;let c,x,pn=0,y=0;
   const T=(s,X,Y,al)=>{s=String(s);LOG.push(s);x.textAlign=al||"left";x.fillText(s,X,Y)};
   const fit=(s,w)=>{s=String(s);if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+"…").width>w)s=s.slice(0,-1);return s+"…"};
   const page=()=>{c=document.createElement("canvas");c.width=W;c.height=H;x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#1F4E79";x.fillRect(0,0,W,14);pn++;y=80};
@@ -5082,11 +5095,11 @@ function gsCard(){if(mode!=="shared"&&!me.admin)return "";const g=gsCfg(),ed=me.
   <div style="background:#e9edf2;padding:10px;border-radius:10px"><img id="gsImg" alt="매장 안내문 미리 보기 (${gsKind==="desk"?"상담석용 A4":gsKind==="desk5"?"상담석용 A5":"문 앞 A4"} 세로 한 장)" style="display:block;width:100%;max-width:640px;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)"></div>
   <div class="chips" style="margin-top:8px"><button type="button" class="btn pri" data-gsout="print"${off}>출력</button><button type="button" class="btn ok" data-gsout="pdf"${off}>PDF 저장</button></div>
   <p class="hint" style="margin:6px 0 0">출력 뒤 휴대폰 카메라로 QR 두 개를 한 번씩 찍어 보고 붙여 주세요 (흑백 출력도 읽혀요).</p></details>`}
-async function gsShow(){try{await cvFonts()}catch(e){}gsRefresh()}
+async function gsShow(){try{await cvFonts(gsMake,gsPaper,gsPaperDesk,gsNow())}catch(e){}gsRefresh()}
 document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="gsCard"){gsOpen=e.target.open;if(gsOpen)gsShow();else gsDraft=null}},true);
 document.addEventListener("input",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.gsf||!t.closest("#gsCard")||!me.admin)return;const g=gsDraft||(gsDraft=Object.assign({},gsCfg()));g[t.dataset.gsf]=String(t.value||"").trim();clearTimeout(gsTimer);gsTimer=setTimeout(gsRefresh,e.isComposing?500:250)});
 async function gsOut(how){if(gsBusy)return;if(PV){toast("미리 보기에서는 만들 수 없어요 (읽기 전용)");return}gsBusy=true;
-  try{try{await cvFonts()}catch(e){}const P=gsMake(),K=GS_KINDS[P.N.kind]||GS_KINDS.door,a5=K.paper==="A5",desk=P.N.kind!=="door",title=K.file+" "+todayStr()+" v"+(gsCfg().n||0);
+  try{try{await cvFonts(gsMake,gsPaper,gsPaperDesk,gsNow())}catch(e){}const P=gsMake(),K=GS_KINDS[P.N.kind]||GS_KINDS.door,a5=K.paper==="A5",desk=P.N.kind!=="door",title=K.file+" "+todayStr()+" v"+(gsCfg().n||0);
     if(how==="pdf"){await pdfSave(a5?pdfFromJpeg(P.canvas.toDataURL("image/jpeg",.92).split(",")[1],P.canvas.width,P.canvas.height,419.53,595.28):pdfFromJpeg(P.canvas.toDataURL("image/jpeg",.92).split(",")[1],P.canvas.width,P.canvas.height),title+".pdf");toast(K.file+" PDF를 저장했어요 ("+K.paper+")")}
     else printHTML(`<img src="${P.canvas.toDataURL("image/png")}" alt="${esc(K.file)}">`,a5?"body{margin:0}img{display:block;width:147.5mm;height:209.5mm;margin:0 auto}":"body{margin:0}img{display:block;width:209.5mm;height:296.5mm;margin:0 auto}",title,()=>toast("이 화면에서는 인쇄 창이 막혀 있어요 · ‘PDF 저장’을 눌러 주세요"),a5?"A5 portrait;margin:0":"A4 portrait;margin:0"); /* 용지 한 장에 딱 맞게: 여백 0, 그림을 용지 크기(0.5mm 덜)로 */
     try{if(mode==="shared"&&db)knock("열람",{what:"매장 안내문 만들기"+(desk?" (상담석)":""),target:how==="pdf"?"PDF":"출력"})}catch(e){}
@@ -5153,12 +5166,12 @@ function scCard(){if(mode!=="shared"&&!me.admin)return "";const I=scInfo(),off=P
   ${scTexts(I).map(([k,l,t],i)=>`<div style="margin-top:10px"><label for="sc_${k}" style="font-weight:700">③-${i+1} ${esc(l)}</label><textarea id="sc_${k}" rows="${k==="sms"?4:6}" readonly style="display:block;width:100%;box-sizing:border-box;margin:4px 0;font:inherit">${esc(t)}</textarea><button type="button" class="btn ok sm" data-scout="t:${k}">문구 복사</button></div>`).join("")}
   <p class="hint" style="margin:8px 0 0">카톡 미리보기 그림·제목은 공개 페이지에 고정돼 있어요. 회사명·상담 전화가 바뀌면 클로드에게 “고객 전송용 안내 다시 올려줘”라고 하세요.</p></details>`}
 async function scClip(v,msg){try{await navigator.clipboard.writeText(v);toast(msg);return true}catch(e){}let ok=false;try{const a=document.createElement("textarea");a.value=v;a.setAttribute("readonly","");a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();ok=document.execCommand("copy");a.remove()}catch(x){}toast(ok?msg:"복사가 막혔어요 · 칸을 길게 눌러 직접 복사해 주세요");return ok}
-document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="scCard"){scOpen=e.target.open;if(scOpen)(async()=>{try{await cvFonts()}catch(x){}scRefresh()})()}},true);
+document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="scCard"){scOpen=e.target.open;if(scOpen)(async()=>{try{await cvFonts(scPortrait,scLand,scInfo())}catch(x){}scRefresh()})()}},true);
 document.addEventListener("click",async e=>{const t=e.target&&e.target.closest&&e.target.closest("[data-scout]");if(!t||!t.closest("#scCard"))return;e.preventDefault();const k=t.dataset.scout,I=scInfo(),kn=w=>{try{if(mode==="shared"&&db)knock("열람",{what:"고객 전송용 안내",target:w})}catch(x){}};
   if(k==="link"){if(await scClip(I.link,"링크를 복사했어요 · 카톡·문자에 붙여 넣으세요"))kn("링크 복사");return}
   if(k.startsWith("t:")){const r=scTexts(I).find(a=>a[0]===k.slice(2));if(r&&await scClip(r[2],"‘"+r[1]+"’ 문구를 복사했어요 · 카톡·문자에 붙여 넣으세요"))kn("문구 복사 · "+r[1]);return}
   if(k!=="p"&&k!=="l")return;if(PV){toast("미리 보기에서는 저장할 수 없어요 (읽기 전용)");return}if(scBusy)return;scBusy=true;
-  try{try{await cvFonts()}catch(x){}const G=k==="p"?scPortrait(I):scLand(I),name="고객 전송용 안내 "+(k==="p"?"휴대폰 세로":"카톡 미리보기 가로")+" "+todayStr()+" v0.png";
+  try{try{await cvFonts(scPortrait,scLand,I)}catch(x){}const G=k==="p"?scPortrait(I):scLand(I),name="고객 전송용 안내 "+(k==="p"?"휴대폰 세로":"카톡 미리보기 가로")+" "+todayStr()+" v0.png";
     const blob=await new Promise((ok,no)=>G.canvas.toBlob(b=>b?ok(b):no(new Error("그림을 만들지 못했어요")),"image/png"));await pdfSave(blob,name);toast("‘"+name+"’ 저장했어요");kn(k==="p"?"세로 그림 저장":"가로 그림 저장")}
   catch(er){toast("그림을 저장하지 못했어요"+(er&&er.message?" · "+er.message:""))}finally{scBusy=false}});
 // ===== 회사 소개 페이지 (QR) 설정 (v0.99-47, 다음 지시 2026-11-23 v6 C) =====
@@ -5247,7 +5260,7 @@ function rfSide(side,o){const DPI=400,mm=v=>v*DPI/25.4,pt=v=>v*DPI/72,OFF=9,W=Ma
   // 재단선 (재단 여유 바깥, 검정 0.25pt)
   x.strokeStyle="#000";x.lineWidth=pt(.25);[[0,0],[90,0],[0,50],[90,50]].forEach(([a,b])=>{const dx=a?1:-1,dy=b?1:-1,px=X(a),py=Y(b);x.beginPath();x.moveTo(px+dx*mm(4),py);x.lineTo(px+dx*mm(8.5),py);x.moveTo(px,py-dy*mm(4));x.lineTo(px,py-dy*mm(8.5));x.stroke()});
   return {canvas:c,log,qr,w:W,h:H,trim:[Math.round(X(0)),Math.round(Y(50)),Math.round(mm(90)),Math.round(mm(50))]}}
-async function rfMake(x){try{await cvFonts()}catch(e){}const logo=await rfLogo(),tel=coGet("tel")||RF_TEL0,at=String(x.at||"").slice(0,10),o={code:x.code,url:rfUrl(x.code),tel,at,until:x.until||rfUntil(at),logo};
+async function rfMake(x){try{await cvFonts(rfSide,x)}catch(e){}const logo=await rfLogo(),tel=coGet("tel")||RF_TEL0,at=String(x.at||"").slice(0,10),o={code:x.code,url:rfUrl(x.code),tel,at,until:x.until||rfUntil(at),logo};
   return {o,front:rfSide("front",o),back:rfSide("back",o)}}
 function rfCard(){if(!me.admin)return "";const ed=me.admin&&mode==="shared"&&!PV,L=rfList().slice().reverse(),nx=rfNext(),off=PV?' disabled title="미리 보기에서는 만들 수 없어요 (읽기 전용)"':"";
   const q=rfQ.trim(),cs=(S.customers||[]).filter(c=>c&&c.id&&!c.__deleted&&(!q||String(c.name||"").includes(q)||String(c.code||"").includes(q))).sort((a,b)=>(a.status==="완료"?0:1)-(b.status==="완료"?0:1)||String(b.code||"").localeCompare(String(a.code||""))).slice(0,80);
@@ -5505,10 +5518,10 @@ function gnDrawWin(){let v=document.getElementById("gnVeil");if(!GN||!GN.open){i
   <div class="hint" id="gnLogs">${gnLogHTML(p)}${mode!=="shared"?" · 연습 모드에서는 만든 기록을 남기지 않아요":""}</div></div>`;gnRefresh()}
 async function gnOpen(pid){const p=(S.projects||[]).find(x=>x.id===pid);if(!p)return;if(hubV("projects",p).__masked){toast("내 담당 프로젝트에서만 만들 수 있어요");return}
   GN={open:true,pid,f:gnDefaults(p),coupon:gnCoupon(p.no),busy:false,logged:false};gnDrawWin();
-  try{await cvFonts()}catch(e){}if(GN&&GN.pid===pid&&GN.open)gnRefresh();}
+  try{await cvFonts(gnMake,gnPaper,GN&&GN.f)}catch(e){}if(GN&&GN.pid===pid&&GN.open)gnRefresh();}
 async function gnOut(how){const G=GN,p=gnPjOf();if(!G||!p||G.busy)return;if(PV){toast("미리 보기에서는 만들 수 없어요 (읽기 전용)");return}
   if(!String(G.f.unit||"").trim()){toast("공사 세대를 적어 주세요");return}
-  G.busy=true;try{try{await cvFonts()}catch(e){}const P=gnMake(),N=P.N;if(N.cust){toast("연락처에 고객 전화번호가 들어 있어요 · 회사·담당자 번호로 고쳐 주세요");return}
+  G.busy=true;try{try{await cvFonts(gnMake,gnPaper,G.f)}catch(e){}const P=gnMake(),N=P.N;if(N.cust){toast("연락처에 고객 전화번호가 들어 있어요 · 회사·담당자 번호로 고쳐 주세요");return}
     const ver=(Array.isArray(p.noticeLog)?p.noticeLog.length:0),title="공사 안내문 "+String(hubV("projects",p).title||p.no||"").replace(/[\\/:*?"<>|]/g," ").trim().slice(0,30)+" "+todayStr()+" v"+ver;
     if(how==="pdf"){await pdfSave(pdfFromJpeg(P.canvas.toDataURL("image/jpeg",.92).split(",")[1],P.canvas.width,P.canvas.height),title+".pdf");toast("공사 안내문 PDF를 저장했어요")}
     else printHTML(`<img src="${P.canvas.toDataURL("image/png")}" alt="공사 안내문" style="display:block;width:100%">`,"body{margin:0}img{max-width:100%}",title,()=>toast("이 화면에서는 인쇄 창이 막혀 있어요 · ‘PDF 저장’을 눌러 주세요"));
@@ -6865,7 +6878,11 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&AIE&&AIE.
 // 1) 바로 출력: 화면 안 인쇄(window.print + 인쇄용 CSS). claude.ai 화면이 인쇄를 막으면 새 창 인쇄 → 그래도 막히면 PDF
 // (v0.99-63) page 인자(@page size)는 화면 안 인쇄·새 창 인쇄 두 길 모두 같게 씀 — 예전 새 창 길은 늘 A4 세로로 고정돼 공용 캘린더 가로 출력이 세로로 나왔음 · page 없으면 둘 다 예전처럼 A4;margin:12mm
 // 작은 창(iframe) 안 인쇄는 claude.ai가 조용히 막아서 '출력' 버튼이 눌러도 아무 일이 없었음 → 인쇄할 내용을 본 화면에 붙여 인쇄
-function printHTML(body,css,title,onFail,page){try{window.__hfFont&&window.__hfFont()}catch(e){} /* v0.99-64: 폰에서도 인쇄물은 예전 글꼴로 (받기 시작만 · 기다리지 않음) */
+function printHTML(body,css,title,onFail,page){ /* v0.99-64: 폰에서도 인쇄물은 예전 글꼴로 — 인쇄할 글자의 글꼴이 아직 없으면 받고(최대 2.5초) 나서 인쇄, 이미 있거나 못 받는 상황이면 예전처럼 바로 */
+  let txt="";try{txt=String(body||"").replace(/<[^>]*>/g," ").slice(0,300000)}catch(e){}
+  if(hfFontReady(txt))return printHTMLNow(body,css,title,onFail,page);
+  hfFontNeed(txt,2500).then(()=>printHTMLNow(body,css,title,onFail,page),()=>printHTMLNow(body,css,title,onFail,page));return true}
+function printHTMLNow(body,css,title,onFail,page){
   let host=document.getElementById("printRoot");if(host)host.remove();
   host=document.createElement("div");host.id="printRoot";document.body.appendChild(host);
   const sh=host.attachShadow({mode:"open"});sh.innerHTML=`<style>${String(css||"").replace(/\bbody\b/g,":host")}</style>`+body;
@@ -8681,6 +8698,7 @@ if(window.claude&&window.claude.use){connVeil(true,"잠시만 기다려 주세�
   db.collection("cgrant").onSnapshot(s=>{GRANTS=s.docs.map(x=>Object.assign({id:x.id},x.data()));render();queueSync()},()=>{});
   if(window.__MOCKUSER)window.__hfT={as:{lock:lockScreen,vlOpen,redraw:drawSheet,errLog,errFlush,fb:openFeedback,vl:()=>VL,stat:()=>JSON.parse(JSON.stringify(ASS))},smsOpen,aieOpen,aie:()=>AIE&&JSON.parse(JSON.stringify(AIE)),aieAge:ms=>{if(AIE&&AIE.sentAt)AIE.sentAt-=ms},aieReset:()=>{AIE=null;aieDraw()},openQ:(i,tab)=>{qOpenTab=tab||"";sheet=null;openSheet("quotes",i)},qe:()=>sheet&&{tab:sheet.qtab,pno:(sheet.data||{}).pno,qe:(sheet.qe||[]).map(l=>[l.space,l.name,l.q,l.unit,l.price])},aptName,telFmt,busy:()=>syncBusy,workSync,isoSync,pnoUsed,nextCustCode,put,rmCascade,trashRestoreOne,once,S:()=>S,gone:()=>Object.keys(WGONE),sheet:()=>sheet&&{col:sheet.col,id:sheet.id},open:(c,i)=>{sheet=null;openSheet(c,i)},closeSheet:()=>{sheet=null;drawSheet()},pc:id=>pcGet(id),pcXlPick:id=>pcXlPick(S.projects.find(x=>x.id===id)),qxGap,qxGen,gjXl:(wb,h)=>gjXlParse(wb,h),cal:()=>(CAL.all||[]).slice(),gj:()=>GJ&&JSON.parse(JSON.stringify(GJ)),phList:id=>phList(S.projects.find(x=>x.id===id)),pd:()=>PD&&{cur:PD.cur,folders:PD.folders.map(f=>({id:f.id,name:f.name,src:f.src})),files:PD.files,busy:PD.busy,msg:PD.msg},nav:()=>NAV.map(e=>e.k),navBack:()=>navBack(),navDirty:()=>navDirty(),navRet:()=>navRet&&navRet.from,drvs:()=>DRVS&&DRVS.items,myhr:()=>MYHR,subs:()=>Object.assign({},SUBSTAT),workAt:()=>WORK_AT,gemTok:()=>GEMTOK,gemIssue:()=>gemIssue(true),gemDbg:async()=>{const r={on:gemOn(),api:rdApi(),LD:GEMTOK_LD,admin:me.admin,mode,PV:!!PV,st:S.staff.map(x=>x.uid)};try{r.tok=(await gemTokLoad()).length;r.t=await gemMyTicket()}catch(e){r.err=String(e&&e.message||e)}return r},gemHtmlAs:(id,m)=>{const o=mode;mode=m;try{return gemHTML(S.projects.find(x=>x.id===id),id)}finally{mode=o}}}; // 시험 도구(가짜 저장소)에서만 생기는 손잡이 — 실제 화면에는 없음
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{ar:{norm:arNorm,match:()=>rvMatch(),row:no=>arRow(pjOf(no)),stl:no=>{const x=stlData(pjOf(no));return {ca:x.ca,got:x.got,left:x.left,basis:x.basis}},cust:code=>custLeft(S.customers.find(c=>c.code===code)),red:()=>redItems(),boss:()=>bossAlerts(),act:arAct}});
+  if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{cvFonts,payslip,printHTML,hfFontNeed,hfFontReady}); /* 시험 도구 전용 (글꼴 대기) */
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{phUpload:(...a)=>phUpload(...a),phList:p=>phList(p),pjRaw:r=>pjRaw(r),phSrc:id=>phSrc(id),phBlobSize:async id=>(await phBlob(id)).size});
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{vl:()=>VL&&JSON.parse(JSON.stringify(Object.assign({},VL,{ctl:null}))),vlv:()=>JSON.parse(JSON.stringify(VLV)),vlb:()=>JSON.parse(JSON.stringify(VLB)),vlbLoad:()=>vlbLoad(true),vlOpen,vlPjs:()=>vlPjs().map(p=>p.id),vlSens,vlMask,vlNoMoney,vlPrompt:t=>vlPrompt(t),vlMatch:n=>{const p=vlMatch(n,vlPjs());return p?p.id:null},vlDenied:()=>vlDenied,vlNoAI:()=>vlNoAI,vlLeft:n=>{if(VL)VL.left=n}});
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{gs:()=>gsLast,sc:()=>scLast,rf:()=>rfLast,rfNext,rfList,rfUntil,refCodeOf,scInfo,scTexts,gsNow,gsCfg,routeAuto:typeof routeAuto==="function"?routeAuto:null,fstKey,fstSignJs,fstSign,fstCan,hubShareHTML,fsData,fsSched,qaBuild,qaPlan,qaDoc,qaFileName,hfro,qaInit,qaP:()=>QA_P,qaSheet:()=>sheet&&{qa:sheet.qa,qe:sheet.qe,costPlain:!!sheet.costPlain},vat10,withVat,cpg:()=>CPG,cmaskNative:()=>CMASK_NATIVE,gnQr,gnUrl,gnCoupon,gnTelOf,gnCfg,gnDefaults,gnBtnHTML,gnOpen,gnMake,gnPaper,gn:()=>GN&&JSON.parse(JSON.stringify({f:GN.f,coupon:GN.coupon,pid:GN.pid,logged:GN.logged,last:GN.last||null})),gnCanvas:()=>GN?gnMake().canvas:null,gnDefaults,gnUnit,gnStatRows,gnStatPull,gnStatSees,keepLog:()=>KEEP_LOG}); // 시험 도구(가짜 저장소)에서만 생기는 손잡이 — 실제 화면에는 없음

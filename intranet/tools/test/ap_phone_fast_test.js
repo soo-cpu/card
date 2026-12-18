@@ -155,5 +155,58 @@ const errs=[],dialogs=[];
  await p.evaluate(()=>{location.hash='#cflow'});await wait(1500);cf=await p.evaluate(()=>({h:(document.querySelector('#view h1')||{}).textContent||''}));ok("폰 · 대표: 캐시플로우 화면이 뜸",/캐시플로우/.test(cf.h),cf);await p.close();
  p=await open(C4,'jjh',{hash:'#cflow'});await wait(2000);cf=await p.evaluate(()=>({txt:document.getElementById('view').innerText.slice(0,300)}));ok("폰 · 정진혁: 캐시플로우 주소로 가도 잔액 숫자 안 보임",!/123,?456/.test(cf.txt),cf.txt.slice(0,80));await p.close();await C4.close();
 
+
+ // ───── ⑩ 글꼴: 폰에서 글꼴 시트가 늦게 와도 증명서·명세서·인쇄는 글꼴을 받은 뒤에 만듦 (reviewer 반려 2026-12-18) ─────
+ //  · 바깥 망에 기대지 않음: 글꼴 시트·글꼴 파일을 route 로 흉내 (@font-face 6개 = 굵기 3 x 글자 묶음 2, 아주 작은 시험 글꼴)
+ const TINY=Buffer.from("AAEAAAALAIAAAwAwTUFUSAk/M4QAAAJoAAAA9k9TLzJqGm9MAAABOAAAAFZjbWFwAAwAlAAAAZgAAAA0Z2x5Zke7J4kAAAHUAAAAOGhlYWQs8OcyAAAAvAAAADZoaGVhDOcDqgAAAPQAAAAkaG10eApGAHYAAAGQAAAACGxvY2EAHAAAAAABzAAAAAZtYXhwAAUADAAAARgAAAAgbmFtZQLmCwoAAAIMAAAAPHBvc3T/2wBaAAACSAAAACAAAQAAAAJeuFQUwVVfDzz1AB8IAAAAAADg+tE5AAAAAOdKbG8AEAAABWgF1QAAAAgAAgAAAAAAAAABAAAHbf4dAAAFeQAQABEFaAABAAAAAAAAAAAAAAAAAAAAAgABAAAAAgALAAIAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAEEDgGQAAUAAAUzBZkAAAEeBTMFmQAAA9cAZgISAAACCwYDAwgEAgIEAAAAAQAAAAAAAAAAAAAAAFBmRWQAQABBAEEGFP4UAZoHbQHjAAAAAQAAAAAAAATNAGYFeQAQAAAAAgAAAAMAAAAUAAMAAQAAABQABAAgAAAABAAEAAEAAABB//8AAABB////wAABAAAAAAAAAAAAHAAAAAIAEAAABWgF1QACAAoAAAEBIQEzASMDIQMjArz+7gIl/nvlAjnSiP1fiNUFDv0ZA676KwF//oEAAAACAB4AAwABBAkAAQAWAAAAAwABBAkAAgAIABYARABlAGoAYQBWAHUAIABTAGEAbgBzAEIAbwBvAGsAAwAAAAAAAP/YAFoAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAACgDgAOgAUAA8DAAH3QAAAAACggAABGAAAAXVAAAAAAAABGAAAAAAAAAAAAAAAAAAAARgAAAAAAAAAWgAAARgAAAAVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABDgAAAnYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFoAAAEOAAAAWgAAAFoAAAEOAAAAAAAAAAAAAAEOAAAAWgAAAFoAAAEOAAAAWgAAAFoAAABaAAABcgAAAFoAAABaAAACOAAA+48AAAA8AAAAAAAAAAAAKAAKAAoAAAAAAAEAAAAA","base64");
+ const FCSS=[400,500,700].map(w=>[["U+AC00-D7A3","kr"],["U+0000-00FF,U+3000-303F","la"]].map(([u,n])=>`@font-face{font-family:'Noto Sans KR';font-style:normal;font-weight:${w};font-display:swap;src:url(https://fonts.gstatic.com/fake/${n}-${w}.ttf) format('truetype');unicode-range:${u}}`).join("\n")).join("\n");
+ const fontCtx=async(phone,mode,delay)=>{const c=await newCtx(phone);c.__f={css:0,font:0};
+  await c.route(/^https:\/\/fonts\.googleapis\.com\//,async r=>{c.__f.css++;if(mode==='fail')return r.abort();if(mode==='hang')return; /* 대답 없음 */ await wait(delay||0);r.fulfill({contentType:'text/css',body:FCSS})});
+  await c.route(/^https:\/\/fonts\.gstatic\.com\//,async r=>{c.__f.font++;await wait(120);r.fulfill({contentType:'font/ttf',headers:{'access-control-allow-origin':'*'},body:TINY})});return c};
+ const fstate=(pg,t)=>pg.evaluate(t=>{const fs=[...document.fonts].filter(f=>/Noto Sans KR/.test(f.family));return {declared:fs.length,loaded:fs.filter(f=>f.status==='loaded').length,c400:document.fonts.check("400 24px 'Noto Sans KR'",t),c500:document.fonts.check("500 24px 'Noto Sans KR'",t),c700:document.fonts.check("700 40px 'Noto Sans KR'",t),st:window.__hfFont.st,links:[...document.querySelectorAll('link[rel=stylesheet]')].filter(l=>/fonts\.googleapis/.test(l.href)).length}},t);
+ const DOCTXT="홍길동 경기도 남양주시 진접읍 재직증명서 Home 2026";
+ {const c=await fontCtx(true,'ok',1500);p=await open(c,'admin');await wait(800);
+  let f0=await fstate(p,DOCTXT);ok("폰 · 글꼴(늦은 시트): 처음엔 시트 요청 없음 · 선언 0개 (이때 fonts.check 는 믿을 수 없음)",c.__f.css===0&&f0.declared===0&&f0.links===0,f0);
+  let r=await p.evaluate(async t=>{const t0=performance.now();await window.__hfT.cvFonts(t);return Math.round(performance.now()-t0)},DOCTXT);let f1=await fstate(p,DOCTXT);
+  ok("폰 · 글꼴(늦은 시트): cvFonts 가 시트가 올 때까지 기다림 ("+r+"ms)",r>=1300&&r<6000,r);
+  ok("폰 · 글꼴(늦은 시트): cvFonts 직후 글꼴이 선언된 상태 · 400/500/700 모두 준비됨 · 그릴 글자(한글 묶음)까지",f1.declared===6&&f1.loaded===6&&f1.c400&&f1.c500&&f1.c700&&f1.st==='ok',f1);
+  ok("폰 · 글꼴(늦은 시트): 시트 요청은 한 번 · 글꼴 파일 6개 받음",c.__f.css===1&&c.__f.font===6,c.__f);
+  r=await p.evaluate(async t=>{const t0=performance.now();await window.__hfT.cvFonts(t);return Math.round(performance.now()-t0)},DOCTXT);ok("폰 · 글꼴: 두 번째부터는 기다리지 않음 ("+r+"ms) · 다시 받지 않음",r<300&&c.__f.css===1&&c.__f.font===6,[r,c.__f]);
+  await p.close();await c.close()}
+ {const c=await fontCtx(true,'ok',1200);p=await open(c,'admin');await wait(800); // 급여명세서를 실제로 만듦 (첫 캔버스 서류)
+  let r=await p.evaluate(async()=>{const st=window.__hfT.S().staff.find(s=>s.name==='정진혁');const fills=[];const o=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t){fills.push([String(t),this.font,document.fonts.check(this.font,String(t)),[...document.fonts].length]);return o.apply(this,arguments)};
+   let end='';const t0=performance.now();try{await Promise.race([window.__hfT.payslip(st,{},'2026-12').then(()=>{end='끝'}),new Promise(r=>setTimeout(()=>r(end='시간 초과'),15000))])}catch(e){end='오류 '+String(e&&e.message||e).slice(0,80)}CanvasRenderingContext2D.prototype.fillText=o;
+   return {end,ms:Math.round(performance.now()-t0),n:fills.length,bad:fills.filter(f=>!f[2]||!f[3]).slice(0,5),kr:fills.filter(f=>/[가-힣]/.test(f[0])).length}});
+  ok("폰 · 급여명세서(늦은 시트): 끝까지 만들어짐 · 글자 "+r.n+"번 그림(한글 "+r.kr+")",/끝|오류/.test(r.end)&&r.n>10&&r.kr>5,r);
+  ok("폰 · 급여명세서(늦은 시트): 그린 글자 전부가 글꼴이 선언·준비된 뒤에 그려짐",r.n>10&&r.bad.length===0,r.bad);await p.close();await c.close()}
+ {const c=await fontCtx(true,'ok',1200);p=await open(c,'admin');await wait(800); // 인쇄: 글꼴을 받은 뒤 인쇄 창
+  let r=await p.evaluate(async()=>{const log=[];window.print=()=>{const fs=[...document.fonts];log.push({at:Math.round(performance.now()-t0),declared:fs.length,ok:document.fonts.check("400 24px 'Noto Sans KR'","인쇄글자 확인 Print")&&document.fonts.check("700 24px 'Noto Sans KR'","인쇄글자 확인 Print"),root:!!document.getElementById('printRoot'),page:(document.getElementById('printPage')||{}).textContent||''});window.dispatchEvent(new Event('beforeprint'))};
+   const t0=performance.now();const ret=window.__hfT.printHTML('<h1>인쇄글자 확인</h1><p>Print</p>','body{font-family:"Noto Sans KR"}','인쇄 시험',()=>log.push('fail'),'A4 landscape;margin:10mm');const sync=log.length;await new Promise(r=>setTimeout(r,3500));return {ret,sync,log}});
+  ok("폰 · 인쇄(늦은 시트): 글꼴을 받은 뒤 인쇄 창을 띄움 (한 번)",r.ret===true&&r.sync===0&&r.log.length===1&&r.log[0].declared===6&&r.log[0].ok===true&&r.log[0].at>=1000&&r.log[0].at<3200,r);
+  ok("폰 · 인쇄: 인쇄 흐름 그대로 (화면 안 printRoot · @page 인자 그대로)",r.log[0]&&r.log[0].root&&/size:A4 landscape;margin:10mm/.test(r.log[0].page),r.log[0]);
+  let r2=await p.evaluate(()=>{let n=0;window.print=()=>{n++;window.dispatchEvent(new Event('beforeprint'))};const ret=window.__hfT.printHTML('<h1>인쇄글자 확인</h1><p>Print</p>','','인쇄 시험 2');return {ret,n}});ok("폰 · 인쇄: 글꼴이 준비된 뒤에는 누르자마자 인쇄 (기다림 없음)",r2.ret===true&&r2.n===1,r2);await p.close();await c.close()}
+ {const c=await fontCtx(true,'fail');p=await open(c,'admin');await wait(800); // 시트를 못 받음(오프라인)
+  let r=await p.evaluate(async()=>{const st=window.__hfT.S().staff.find(s=>s.name==='정진혁');const t0=performance.now();await window.__hfT.cvFonts('홍길동');const cv=Math.round(performance.now()-t0);let end='',n=0;const o=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(){n++;return o.apply(this,arguments)};
+   try{await Promise.race([window.__hfT.payslip(st,{},'2026-12').then(()=>{end='끝'}),new Promise(r=>setTimeout(()=>r(end='시간 초과'),15000))])}catch(e){end='오류 '+String(e&&e.message||e).slice(0,80)}CanvasRenderingContext2D.prototype.fillText=o;
+   let pn=0;window.print=()=>{pn++;window.dispatchEvent(new Event('beforeprint'))};const ret=window.__hfT.printHTML('<p>인쇄</p>','','t');return {cv,end,n,ms:Math.round(performance.now()-t0),st:window.__hfFont.st,ret,pn,declared:[...document.fonts].length}});
+  ok("폰 · 글꼴 시트 실패: 멈추지 않고 바로 진행 (cvFonts "+r.cv+"ms) · 서류가 기기 글꼴로 끝까지 만들어짐",r.cv<1500&&/끝|오류/.test(r.end)&&r.n>10&&r.st==='fail'&&r.declared===0,r);
+  ok("폰 · 글꼴 시트 실패: 인쇄도 기다리지 않고 바로",r.ret===true&&r.pn===1,r);await p.close();await c.close()}
+ {const c=await fontCtx(true,'hang');p=await open(c,'admin');await wait(800); // 시트가 대답이 없음 → 시간 제한
+  let r=await p.evaluate(async()=>{const t0=performance.now();await window.__hfT.cvFonts('홍길동');const cv=Math.round(performance.now()-t0);let pn=0,pat=0;window.print=()=>{pn++;pat=Math.round(performance.now()-t1);window.dispatchEvent(new Event('beforeprint'))};const t1=performance.now();
+   const h=window.__hfFont;const P2=new Promise(()=>{});window.__hfFont=Object.assign(()=>P2,{st:'wait'});const ret=window.__hfT.printHTML('<p>인쇄</p>','','t');await new Promise(r=>setTimeout(r,3200));window.__hfFont=h;return {cv,ret,pn,pat}});
+  ok("폰 · 글꼴 시트 무응답: cvFonts 는 6초쯤에서 포기하고 진행 ("+r.cv+"ms)",r.cv>=5500&&r.cv<7500,r);ok("폰 · 글꼴 시트 무응답: 인쇄는 2.5초 뒤 그대로 진행 ("+r.pat+"ms)",r.ret===true&&r.pn===1&&r.pat>=2300&&r.pat<3100,r);await p.close();await c.close()}
+ {const c=await fontCtx(false,'ok',300);p=await open(c,'admin');await wait(1500); // PC: 시작하면서 받음(그리기 안 막음) · 인쇄
+  let f=await fstate(p,"가");ok("PC · 글꼴: 화면을 열면서 시트를 받음 (선언 6개) · head 를 막는 link 태그 없음",c.__f.css===1&&f.declared===6&&f.st==='ok'&&!/<link[^>]+rel="stylesheet"[^>]+fonts\.googleapis/.test(HTML),f);
+  let r=await p.evaluate(async()=>{let n=0;window.print=()=>{n++;window.dispatchEvent(new Event('beforeprint'))};const ret=window.__hfT.printHTML('<p>뷁 드문글자</p>','','t');await new Promise(r=>setTimeout(r,1500));const a=n;const ret2=window.__hfT.printHTML('<p>뷁 드문글자</p>','','t');return {ret,a,ret2,sync2:n-a}});
+  ok("PC · 인쇄: 처음 보는 글자는 받고 나서 · 그 뒤는 바로",r.ret===true&&r.a===1&&r.ret2===true&&r.sync2===1,r);await p.close();await c.close()}
+ // 실제 구글 글꼴(받을 수 있는 망일 때만 한 번 · 못 받으면 건너뜀 — 통과/실패에 넣지 않음)
+ if(process.env.HTTPS_PROXY&&!process.env.NO_REAL_FONT){let b2=null;try{b2=await chromium.launch({proxy:{server:process.env.HTTPS_PROXY}});const c=await b2.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:UA,ignoreHTTPSErrors:true,timezoneId:'Asia/Seoul',locale:'ko-KR'});
+   await c.route('http://hf.test/**',r=>{const u=r.request().url();if(u.includes('seed'))return r.fulfill({contentType:'text/html',body:'<html></html>'});if(/_blob|favicon/.test(u))return r.fulfill({status:404,body:''});r.fulfill({contentType:'text/html',body:HTML})});
+   await c.route(/^https?:\/\/(?!hf\.test|fonts\.googleapis\.com|fonts\.gstatic\.com)/,r=>r.abort());
+   const s=await c.newPage();await s.goto('http://hf.test/seed');await s.evaluate(([d,r,dev])=>{localStorage.setItem('mockdb',JSON.stringify(d));localStorage.setItem('mockrules',JSON.stringify(r));localStorage.setItem('hf-dev-id',dev)},[seed(),RULES,DEV]);
+   const pg=await open(c,'admin');await wait(800);const ms=await pg.evaluate(async t=>{const t0=performance.now();await window.__hfT.cvFonts(t);return Math.round(performance.now()-t0)},DOCTXT);const f=await fstate(pg,DOCTXT);
+   if(f.declared>0)ok("폰 · 실제 구글 글꼴: cvFonts 직후 선언 "+f.declared+"개 · 그릴 글자 400/500/700 준비됨 ("+ms+"ms)",f.c400&&f.c500&&f.c700&&f.loaded>0,f);else console.log("건너뜀 실제 구글 글꼴을 받을 수 없는 망 ("+ms+"ms · "+f.st+")");
+  }catch(e){console.log("건너뜀 실제 구글 글꼴 시험: "+String(e.message||e).slice(0,120))}finally{if(b2)await b2.close().catch(()=>{})}}
+
  ok("막힌 대화상자(alert·confirm·prompt) 없음",dialogs.length===0,dialogs);ok("화면 오류 없음",errs.length===0,errs.slice(0,5));
  console.log("\n합계 "+R.length+"건 · 통과 "+(R.length-FAIL)+" · 실패 "+FAIL);await b.close();process.exit(FAIL?1:0)})().catch(e=>{console.error(e);process.exit(1)});
