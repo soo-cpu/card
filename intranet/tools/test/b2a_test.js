@@ -265,7 +265,7 @@ const mcpInit=tree=>`window.__mcpLog=[];window.__MOCKMCP=(()=>{const T=${JSON.st
   {const {ctx,open,seed}=await mk({viewport:{width:1280,height:900}},Object.assign({},SEED,{"work/all/sites/sA":Object.assign({},SEED["sites/sA"],{__at:T0}),"work/all/projects/pA":Object.assign({},SEED["projects/pA"],{__at:T0})}),STUB);const J=await open('jjh',9000);
    const ms=await J.evaluate(()=>Object.fromEntries(window.__hfT.S().sites.map(s=>[s.id,s.status])));const raw=await seed.evaluate(()=>{const D=JSON.parse(localStorage.getItem('mockdb'));return [D['sites/sA'].status,Object.keys(D).filter(k=>/sites/.test(k)&&/sA/.test(k)).map(k=>k+'='+D[k].status).join(',')]});
    ok('19 정진혁만 열려 있을 때: 저장값은 아직 ‘착공 전’이어도 화면은 ‘공사 중’으로 읽음 (대표 원본은 안 건드림)',ms.sA==='공사 중'&&raw[0]==='착공 전',JSON.stringify(ms)+' :: '+raw[1]);await J.close();await ctx.close()}
-  const i19=HTML.indexOf('// ===== 현장 상태 자동'),b19=HTML.slice(i19,HTML.indexOf('function render(){try{siteAutoFix()'));
+  const i19=HTML.indexOf('// ===== 현장 상태 자동'),b19=HTML.slice(i19,(x=>x<0?HTML.indexOf('function render(){try{siteAutoFix()'):x)(HTML.indexOf('function render0(){try{siteAutoFix()')));
   ok('19 코드: alert/confirm/prompt/window.open/iframe 0 · 지우기(.delete) 0',i19>0&&b19.length>800&&!/\b(alert|confirm|prompt)\s*\(|window\.open|<iframe|\.delete\(/.test(b19),b19.length+'자');
  }
  // ================= 21 =================
