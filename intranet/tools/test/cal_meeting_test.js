@@ -96,6 +96,6 @@ const OLD=["연차","반차","휴가","외근·현장","오늘 계획","공정�
   await ctx.close()}
  ok('코드: 종류 목록에 미팅 한 줄 · 기존 7종·색 그대로',HTML.includes('const CAL_KINDS=[["연차","#C62828"],["반차","#EF6C00"],["휴가","#AD1457"],["외근·현장","#1565C0"],["미팅","#00838F"],["오늘 계획","#2E7D32"],["공정표","#6A1B9A"],["기타","#546E7A"]];'));
  ok('코드: 자동 제목 종류(연차·반차·휴가)는 그대로',HTML.includes('const CAL_AUTO=["연차","반차","휴가"];'));
- ok('코드: 버전 v0.99-68',/const APP_VER="v0\.99-68 /.test(HTML));
+ ok('코드: 버전 내역에 v0.99-68 (그 뒤 버전이 앞에 붙어도 됨)',/const APP_VER="[^\n]*v0\.99-68 \(/.test(HTML));
  ok('화면 오류·막히는 창 0',!errs.length,errs.slice(0,3).join(' | '));
  await b.close();const f=R.filter(x=>x[0]==="실패").length;console.log(`\n합계 ${R.length} · 통과 ${R.length-f} · 실패 ${f}`);process.exit(f?1:0)})();
