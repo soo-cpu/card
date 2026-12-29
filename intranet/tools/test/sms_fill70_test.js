@@ -35,7 +35,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
 const noBrace=s=>!/[{}]/.test(s);
 (async()=>{const b=await chromium.launch();const errs=[],dialogs=[];
  // ── 0 코드 점검
- ok('코드: APP_VER v0.99-70 설명이 맨 앞 · v0.99-69 설명 그대로 뒤에',/const APP_VER="v0\.99-70 \([^"]*?\) · v0\.99-69 \(직원 요청\(이봄이\) 2026-12-28/.test(HTML));
+ ok('코드: APP_VER v0.99-70 설명이 (새 버전 설명 뒤에) 그대로 · v0.99-69 설명 그대로 뒤에',/const APP_VER="(v0\.99-7[1-9] \([^"]*?\) · )*v0\.99-70 \(대표 지시 2026-12-29: 문자 보내기[^"]*?\) · v0\.99-69 \(직원 요청\(이봄이\) 2026-12-28/.test(HTML));
  ok('코드: {회사명} 기본값 아르띠꼬스튜디오 · 블로그·홈페이지·유튜브 기본 링크는 그대로',HTML.includes('const SMS_V4={coName:"아르띠꼬스튜디오",')&&HTML.includes('blogLink:"'+BLOG+'",homeLink:"'+HOME+'",ytLink:"'+YT+'"'));
  const sm=HTML.slice(HTML.indexOf('const SMS_DIR='),HTML.indexOf('// ===== AI 견적 초안'));
  ok('코드: 문자 부분에 alert/confirm/prompt·window.open·iframe 없음',!/\b(alert|confirm|prompt)\s*\(|window\.open|<iframe/.test(sm));

@@ -74,7 +74,7 @@ const mcpInit=tree=>`window.__mcpLog=[];window.__MOCKMCP=(()=>{const T=${JSON.st
    ok(tag+'어느 드라이브 파일에서 가져왔는지 기록: 파일 이름·id·폴더·시각·누가 (원가 문서 안)',c.xl.drv&&c.xl.drv.id==='X_1'&&/최종/.test(c.xl.drv.name)&&c.xl.drv.folderId==='F_p2'&&c.xl.drv.path==='견적서'&&c.xl.drv.byName==='최윤수'&&c.xl.by==='u_boss'&&!!c.xl.at&&c.drvLog.length===1&&c.drvLog[0].id==='X_1'&&c.drvf.id==='F_p2',JSON.stringify(c.xl.drv));
    const box=(await A.locator('#pcXlBox').innerText()).replace(/\s+/g,' ');
    ok(tag+'창이 닫히고 사후 원가 표에 줄줄이 · 상자에 ‘드라이브에서 가져옴’·폴더·가져온 사람·0원이라 뺀 항목',(await A.locator('#pdVeil').count())===0&&(await A.locator('#pcPostT [data-pcpi]').count())>=4&&(await A.locator('#pcPostT tbody tr').count())>=5&&/드라이브에서 가져옴/.test(box)&&/2026-11 견적서 없는 현장 24평/.test(box)&&/최윤수/.test(box)&&/넣지 않은 항목 2개: 부부욕실, 입주청소/.test(box)&&/원본은 읽기만/.test(box),box.slice(0,300));
-   ok(tag+'표 머리: 항목 | 계약 견적 금액(자동) | 실행 원가(직원 입력) | 차액 | 마진율',/항목\s*계약 견적 금액 \(자동\)\s*실행 원가 \(직원 입력\)\s*차액\s*마진율/.test((await A.locator('#pcPostT thead').innerText()).replace(/\s+/g,' ')));
+   ok(tag+'표 머리: 항목 | 계약 견적 금액(자동 또는 부가세 별도 — v0.99-71) | 실행 원가(직원 입력) | 차액 | 마진율',/항목\s*계약 견적 금액 \((자동|부가세 별도)\)\s*실행 원가 \(직원 입력\)\s*차액\s*마진율/.test((await A.locator('#pcPostT thead').innerText()).replace(/\s+/g,' ')));
    // 실행 원가 입력 뒤 다시 가져오기 → 물어봄 → 그대로 두기 / 다시 맞추기
    await setPi(A,0,700000);await setPi(A,2,1500000);
    await A.locator('#pcXlBox [data-pcdrv]').click();await wait(2000);pd=await A.evaluate(()=>window.__hfT.pd());

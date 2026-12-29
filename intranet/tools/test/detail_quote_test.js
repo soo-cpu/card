@@ -115,8 +115,8 @@ ok('5-4 규칙: 현관장 철거 3 · 콘센트 신설 3 + 스위치 증설 2 ·
  for(const who of ['admin','jjh','cja']){const P=who==='admin'?A:await open(who);const tag=USERS[who].name+': ';
   const o=await openPc(P,'p1');let tx=o?await P.locator('#veil .pcbox').innerText():'';
   const sec=o?await P.evaluate(()=>{const i=document.querySelector('#veil .pcbox input[data-pcv^="est|"]');return i?getComputedStyle(i).webkitTextSecurity||'':'none'}):'';
-  ok(tag+'원가 관리 표: 실행 원가 1,234,500 → HOMEFSS 코드 (숫자 없음, 입력 칸도 가림)',o&&tx.includes('HOMEFSS')&&!tx.includes('1,234,500')&&sec==='disc',sec);
-  if(o){const fs2=await P.evaluate(()=>{const i=document.querySelector('#veil .pcbox input[data-pcv^="est|"]');i.focus();const a=getComputedStyle(i).webkitTextSecurity;i.blur();return [a,getComputedStyle(i).webkitTextSecurity]});ok(tag+'가린 입력 칸: 누르면(포커스) 숫자가 보이고 벗어나면 다시 가림',fs2[0]==='none'&&fs2[1]==='disc',fs2.join(','))}
+  ok(tag+'원가 관리 표: 예상 원가 1,234,500 → 글자는 HOMEFSS 코드 (숫자 없음) · v0.99-71: 입력 칸은 점으로 가리지 않음',o&&tx.includes('HOMEFSS')&&!tx.includes('1,234,500')&&sec==='none',sec);
+  if(o){const fs2=await P.evaluate(()=>{const i=document.querySelector('#veil .pcbox input[data-pcv^="est|"]');i.focus();const a=getComputedStyle(i).webkitTextSecurity;i.blur();return [a,getComputedStyle(i).webkitTextSecurity]});ok(tag+'v0.99-71 입력 칸: 누를 때도 벗어난 뒤에도 점 가림 없음',fs2[0]==='none'&&fs2[1]==='none',fs2.join(','))}
   await P.locator('#veil [data-costplain]').first().click();await wait(900);tx=await P.locator('#veil .pcbox').innerText();
   ok(tag+'‘숫자로 보기’ → 1,234,500',tx.includes('1,234,500'));
   await P.evaluate(()=>window.__hfT.closeSheet());await wait(300);
@@ -148,7 +148,7 @@ ok('5-4 규칙: 현관장 철거 3 · 콘센트 신설 3 + 스위치 증설 2 ·
   const PN=['9,876,543','7,654,321','2,345,678','1,234,500'],PH=[9876543,7654321,2345678,1234500].map(HF);
   ok('프로젝트 화면: 예상 원가·공사 원가·붙은 결재 합계·실행 원가 요약이 코드 (숫자 없음) · 계약 금액 그대로',PH.every(c=>pt.includes(c))&&!PN.some(n=>pt.includes(n))&&pt.includes('55,000,000'),PN.filter(n=>pt.includes(n)).join(',')+' / 없는 코드 '+PH.filter(c=>!pt.includes(c)).join(','));
   const es=await A.evaluate(()=>{const i=document.querySelector('#sheetForm input[data-k="estCost"]');if(!i)return 'none';const a=getComputedStyle(i).webkitTextSecurity;i.focus();const b=getComputedStyle(i).webkitTextSecurity;i.blur();return a+','+b});
-  ok('프로젝트 폼 ‘견적 당시 예상 원가’ 입력 칸: 가림 · 누르면 보임',es==='disc,none',es);
+  ok('프로젝트 폼 ‘견적 당시 예상 원가’ 입력 칸: v0.99-71 점 가림 없음 (누르기 전·뒤 모두)',es==='none,none',es);
   await A.locator('#veil [data-costplain]').first().click();await wait(900);pt=await A.evaluate(()=>document.querySelector('#veil').innerText);ok('프로젝트 화면 ‘숫자로 보기’ → 예상 원가·공사 원가·결재 합계 숫자',['9,876,543','7,654,321','2,345,678'].every(n=>pt.includes(n)),PN.filter(n=>!pt.includes(n)).join(','));
   await A.evaluate(()=>window.__hfT.closeSheet());await A.evaluate(()=>{location.hash='#fcost'});await wait(1500);let ft=await A.evaluate(()=>document.querySelector('#view').innerText);const fh=await A.locator('#view .hfro').count();
   ok('현장 원가(주간): 실행 예산·쓴 돈·남은 원가 코드 (9,876,543 숫자 없음) · 공급가 50,000,000 그대로',fh>=2&&!ft.includes('9,876,543')&&ft.includes('50,000,000'),fh+' '+ft.replace(/\s+/g,' ').slice(0,200));
@@ -156,7 +156,7 @@ ok('5-4 규칙: 현관장 철거 3 · 콘센트 신설 3 + 스위치 증설 2 ·
  // ── 9c. 글자 가림을 못 하는 브라우저(Firefox 등) 흉내: type=password 로 대신 ──
  {const P=await (async()=>{const p=await ctx.newPage();p.on('pageerror',e=>errs.push('notextsec: '+e.message));await p.addInitScript('window.__NOTEXTSEC=true;window.__SUBPOLL=2500;window.__MOCKUSER='+JSON.stringify(USERS.admin)+';'+MOCK);await p.goto('http://hf.test/');await wait(9000);return p})();
   const o=await openPc(P,'p1');const ty=o?await P.evaluate(async()=>{const i=document.querySelector('#veil .pcbox input[data-pcv^="est|"]');const a=i.type;i.focus();await new Promise(r=>setTimeout(r,100));const b=i.type;i.blur();await new Promise(r=>setTimeout(r,100));return [window.__hfT.cmaskNative(),a,b,i.type]}):[];
-  ok('가림 미지원 브라우저: 원가 입력 칸 type=password · 누르면 text · 벗어나면 다시 password',ty.join(',')==='false,password,text,password',ty.join(','));await P.close()}
+  ok('가림 미지원 브라우저: v0.99-71 원가 입력 칸을 password 로 바꾸지 않음 (항상 text)',ty.join(',')==='false,text,text,text',ty.join(','));await P.close()}
  // ── 10. 대표 '직원 화면 미리 보기' (정진혁) ──
  {await A.evaluate(()=>{location.hash='#preview'});await wait(1200);const g=A.locator('[data-pvgo]').filter({hasText:''});const ids=await A.locator('[data-pvgo]').evaluateAll(els=>els.map(e=>[e.dataset.pvgo,(e.closest('.item')||e).innerText]));const id=(ids.find(x=>/정진혁/.test(x[1]))||[])[0];
   if(id){const w0=(await D());await A.locator('[data-pvgo="'+id+'"]').click();await wait(2500);await openQ(A,'q1');const tx=await A.evaluate(()=>(document.querySelector('#veil')||{}).innerText||'');
