@@ -40,7 +40,7 @@ const V4={c1:["상담 후 1차","{고객명}님, 안녕하세요. 오늘 {현장
  k2:["계약 유도 2차","{고객명}님, 안녕하세요. {회사명} {담당자명}입니다. 여러 번 연락드리는 게 부담이 되실까 조심스러워서, 이번에 마지막으로 한 번만 여쭙니다. 아직 고민 중이시면 충분히 생각하셔도 괜찮고, 다른 곳으로 정하셔도 전혀 서운해하지 않겠습니다. 저희와 함께하기로 하시면 바로 일정부터 잡아서 빈틈없이 준비하겠습니다. 그동안 시간 내주셔서 진심으로 감사드립니다.\n{담당자명} {담당자직함} {담당자연락처}"]};
 const LINKS={"블로그링크":"https://blog.naver.com/artico_studio","홈페이지링크":"https://soo-cpu.github.io/card/site/","유튜브링크":"https://www.youtube.com/channel/UCB1J5nJuUoEYwXYvhJD82ew"};
 const fillX=(t,v)=>Object.entries(Object.assign({},LINKS,v)).reduce((s,[k,x])=>s.split('{'+k+'}').join(x),t);
-const CO="홈퍼니싱 아르띠꼬스튜디오";
+const CO="아르띠꼬스튜디오"; /* v0.99-70: {회사명} 기본값 (옛 기본값 "홈퍼니싱 아르띠꼬스튜디오") */
 const FAKEMCP=`window.__MOCKMCP={callTool:async(sv,tool,inp)=>{const D=JSON.parse(localStorage.getItem('mockdrive')||'{}');const wrap=o=>({content:[{type:'text',text:JSON.stringify(o)}]});
  if(tool==='create_file'){const id='f_'+Math.random().toString(36).slice(2,9);D[id]={id,title:inp.title,parentId:inp.parentId||'',text:inp.textContent||'',modifiedTime:new Date().toISOString()};localStorage.setItem('mockdrive',JSON.stringify(D));return wrap({id,title:inp.title})}
  if(tool==='search_files'){const q=inp.query||'',m=/title = '([^']+)'/.exec(q),p=/parentId = '([^']+)'/.exec(q);return wrap({files:Object.values(D).filter(f=>(!m||f.title===m[1])&&(!p||f.parentId===p[1])).map(f=>({id:f.id,title:f.title,parentId:f.parentId,modifiedTime:f.modifiedTime}))})}
@@ -76,16 +76,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
    if(cid==='c1')ok(tag+nm+': 현장 2곳 고객 → 현장 선택 드롭다운(최신 우선 · 끝난 현장 빠짐)',st.site.length===2&&/자이 202동/.test(st.site[0])&&/래미안 101동/.test(st.site[1]),st.site.join('|'));
    else ok(tag+nm+': 프로젝트 없는 고객 → 현장명 직접 입력 칸',st.siteIn);
    let all=true,x='';
-   for(const [k,[name,t]] of Object.entries(V4)){await pick(P,name);await prev(P);const m=await fin(P);const exp=fillX(t,{"고객명":cid==='c1'?'홍길동':'김영희',"회사명":CO,"담당자명":nm,"담당자직함":pos,"현장명":site||'{현장명}',"담당자연락처":tel||'{담당자연락처}'});
-    const usesSite=t.includes('{현장명}');const off=await sendOff(P),bl=await blk(P);const need=!tel||(!site&&usesSite);
-    if(m!==exp||off!==need||(need&&!(tel?true:/담당자 연락처가 비어 있어요/.test(bl))||(need&&!site&&usesSite&&!/현장명이 비어 있어요/.test(bl)))){all=false;x=k+' '+m+' ≠ '+exp+' off='+off+' '+bl}await back(P)}
-   ok(tag+nm+': 6종 미리보기 = 승인본 문구 글자 그대로 + 자동 채움 (회사명·고객명·현장명·담당자명·직함·연락처)'+(tel&&site?'':' · 빈 칸은 발송 막힘 + 어떤 칸인지 표시'),all,x);
+   for(const [k,[name,t]] of Object.entries(V4)){await pick(P,name);await prev(P);const m=await fin(P);const exp=fillX(t,{"고객명":cid==='c1'?'홍길동':'김영희',"회사명":CO,"담당자명":nm,"담당자직함":pos,"현장명":site||'{현장명}',"담당자연락처":tel||'1566-5904'}); /* v0.99-70: 명함 연락처가 없으면 회사 대표번호(config/company tel) */
+    const usesSite=t.includes('{현장명}');const off=await sendOff(P),bl=await blk(P);const need=!site&&usesSite;
+    if(m!==exp||off!==need||(!tel&&!/연락처는 회사 대표번호로 들어가요/.test(bl))||/\{담당자연락처\}/.test(m)||(need&&!site&&usesSite&&!/현장명이 비어 있어요/.test(bl))){all=false;x=k+' '+m+' ≠ '+exp+' off='+off+' '+bl}await back(P)}
+   ok(tag+nm+': 6종 미리보기 = 승인본 문구 글자 그대로 + 자동 채움 (회사명·고객명·현장명·담당자명·직함·연락처)'+(site?'':' · 빈 현장명은 발송 막힘 + 어떤 칸인지 표시')+(tel?'':' · 빈 명함 연락처는 회사 대표번호 + 알림 (v0.99-70)'),all,x);
    if(w==='cja'){/* 연락처 비어 있음 → 담당자를 정진혁으로 바꾸면 그 명함으로 채워지고 발송 가능 */await pick(P,'견적 후 1차');await P.locator('#smsMgr').selectOption('st_jjh');await wait(300);await prev(P);const m=await fin(P),off=await sendOff(P);
     ok(tag+'채진아: 담당자를 정진혁으로 바꾸면 문구가 정진혁 명함(대표 화면이 올린 사본)으로 바뀌고 발송 가능',m===fillX(V4.q1[1],{"고객명":"홍길동","회사명":CO,"담당자명":"정진혁","담당자직함":"실장","현장명":"자이 202동","담당자연락처":"010-2000-3000"})&&!off,m);await back(P)}
    if(w==='bom'){await pick(P,'견적 후 1차');await P.locator('#smsSiteIn').fill('은마 3동');await wait(200);await prev(P);const m=await fin(P);ok(tag+'이봄이: 현장명을 적으면 채워지고 발송 가능',/은마 3동 견적서/.test(m)&&!(await sendOff(P)),m);await back(P)}
    if(w==='jjh'){await pick(P,'상담 후 1차');const src=await P.evaluate(()=>(document.getElementById('smsSrc')||{}).innerText+'|'+!!document.querySelector('#smsVeil [data-smsact="mysave"]'));const tx=await P.locator('#smsText').inputValue();
     ok(tag+'정진혁: 6종은 회사 문구 사용 · 내 문구가 있으면 ‘회사 문구 사용 (내 문구는 보관됨)’ · 내 문구 저장 버튼 없음',src==='회사 문구 사용 (내 문구는 보관됨)|false'&&tx===V4.c1[1],src);
-    await P.locator('#smsMgr').selectOption('st_cja');await wait(300);await prev(P);const bl=await blk(P);ok(tag+'정진혁: 명함 사본이 없는 직원(채진아)을 담당자로 고르면 ‘그 직원 명함 정보를 읽을 수 없어요’로 발송 막힘',/그 직원\(채진아\) 명함 정보를 읽을 수 없어요/.test(bl)&&await sendOff(P),bl);await back(P)}
+    await P.locator('#smsMgr').selectOption('st_cja');await wait(300);await prev(P);const bl=await blk(P);const mc=await fin(P);ok(tag+'정진혁: 명함 사본이 없는 직원(채진아)을 담당자로 고르면 연락처는 회사 대표번호 + 알림 · 발송은 막지 않음 (v0.99-70 · 옛 동작: 발송 막힘)',/연락처는 회사 대표번호로 들어가요 \(채진아\)/.test(bl)&&!(await sendOff(P))&&mc.trim().endsWith('\n'+CO+' 채진아 차장 1566-5904')&&!/[{}]/.test(mc),bl+' | '+mc.slice(-60));await back(P)}
    await close(P);await P.evaluate(()=>{if(window.SMS)window.SMS=null});
    const ux=await P.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2);ok(tag+nm+': 가로 넘침 없음',ux)}
   d=await D();ok(tag+'정진혁 내 문구(acct/u_jjh/sms/my tpls.c1)는 지워지지 않고 보관',(d['acct/u_jjh/sms/my'].tpls||{}).c1==='정진혁 내 문구 {고객명}');
@@ -103,7 +103,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
   await close(A);
   // ── 3 여러 명: 담당자 = 각 고객 담당 직원 · 현장 = 각 고객 최신 프로젝트
   await sOpen(A,['c1','c2'],'견적 후 1차');const mg=await A.locator('#smsMgr').inputValue();await prev(A);const pv=await A.locator('#smsPrev').innerText();
-  ok(tag+'대표 여러 명: 담당자 기본 ‘각 고객 담당 직원’ → 홍길동=정진혁·자이 202동, 김영희=이봄이(현장 없음 → 김영희 칸 막힘)',mg==='__cust'&&/홍길동님, 안녕하세요\. 홈퍼니싱 아르띠꼬스튜디오 정진혁입니다\. 요청하신 자이 202동 견적서/.test(pv)&&/010-2000-3000/.test(pv)&&/김영희님, 안녕하세요\. 홈퍼니싱 아르띠꼬스튜디오 이봄이입니다\. 요청하신 \{현장명\}/.test(pv)&&/김영희: 현장명이 비어 있어요/.test(await blk(A))&&await sendOff(A),pv.replace(/\n/g,' | ').slice(0,300));await close(A);
+  ok(tag+'대표 여러 명: 담당자 기본 ‘각 고객 담당 직원’ → 홍길동=정진혁·자이 202동, 김영희=이봄이(현장 없음 → 김영희 칸 막힘)',mg==='__cust'&&/홍길동님, 안녕하세요\. 아르띠꼬스튜디오 정진혁입니다\. 요청하신 자이 202동 견적서/.test(pv)&&/010-2000-3000/.test(pv)&&/김영희님, 안녕하세요\. 아르띠꼬스튜디오 이봄이입니다\. 요청하신 \{현장명\}/.test(pv)&&/김영희: 현장명이 비어 있어요/.test(await blk(A))&&await sendOff(A),pv.replace(/\n/g,' | ').slice(0,300));await close(A);
   // ── 4 고객코드 겹침: 고객 문서 id 기준 · 고객명까지 맞는 프로젝트만
   await sOpen(J,['c6'],'상담 후 2차');const s6=await J.evaluate(()=>[...document.querySelectorAll('#smsSite option')].map(o=>o.textContent).join('|'));await close(J);
   await sOpen(J,['c7'],'상담 후 2차');const s7=await J.evaluate(()=>!!document.getElementById('smsSiteIn'));await close(J);

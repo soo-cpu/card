@@ -62,9 +62,9 @@ const bytes=t=>{let n=0;for(const ch of t){const c=ch.codePointAt(0);n+=c===10?2
  ok('1 문구 고르기: 기존 4가지 + 단계별 7가지 (v0.99-30 13번)',(await A.locator('#smsTpl option').allInnerTexts()).join(',')==='상담 후 안내,상담 후 1차,상담 후 2차,견적 후 1차,견적 후 2차,계약 직전,계약 유도 1차,계약 유도 2차,사후관리 안내,재방문 안내,직접 쓰기');
  // ③ 90바이트 경계
  const t90='가'.repeat(45),t91='가'.repeat(45)+'a';
- await A.locator('#smsText').fill(t90);await wait(200);const b90=await A.locator('#smsBytes').evaluate(e=>[e.dataset.b,e.dataset.t]);
- await A.locator('#smsText').fill(t91);await wait(200);const b91=await A.locator('#smsBytes').evaluate(e=>[e.dataset.b,e.dataset.t]);
- await A.locator('#smsText').fill('abc 가나');await wait(200);const b7=await A.locator('#smsBytes').evaluate(e=>[e.dataset.b,e.dataset.t]);
+ await A.evaluate(()=>{const d=document.getElementById('smsRaw');if(d)d.open=true})/* v0.99-70: 원문 칸 펼침 */;await A.locator('#smsText').fill(t90);await wait(200);const b90=await A.locator('#smsBytes').evaluate(e=>[e.dataset.b,e.dataset.t]);
+ await A.evaluate(()=>{const d=document.getElementById('smsRaw');if(d)d.open=true})/* v0.99-70: 원문 칸 펼침 */;await A.locator('#smsText').fill(t91);await wait(200);const b91=await A.locator('#smsBytes').evaluate(e=>[e.dataset.b,e.dataset.t]);
+ await A.evaluate(()=>{const d=document.getElementById('smsRaw');if(d)d.open=true})/* v0.99-70: 원문 칸 펼침 */;await A.locator('#smsText').fill('abc 가나');await wait(200);const b7=await A.locator('#smsBytes').evaluate(e=>[e.dataset.b,e.dataset.t]);
  ok('3 90바이트 = SMS, 91바이트 = LMS, 한글 2바이트·영문 1바이트',b90.join()==='90,SMS'&&b91.join()==='91,LMS'&&b7.join()==='8,SMS',[b90,b91,b7].join(' / '));
  // 재방문(광고): 수신거부 번호 없으면 경고
  await A.locator('#smsTpl').selectOption('재방문 안내');await wait(300);
@@ -74,7 +74,7 @@ const bytes=t=>{let n=0;for(const ch of t){const c=ch.codePointAt(0);n+=c===10?2
  await A.locator('#smsVeil [data-smsact="back"]').click();await wait(300);
  // 자리 바꿈 + 미리보기
  await A.locator('#smsTpl').selectOption('직접 쓰기');await wait(200);
- await A.locator('#smsText').fill('{고객명} 고객님, {회사} {담당}입니다. 문의 {전화}');await wait(200);
+ await A.evaluate(()=>{const d=document.getElementById('smsRaw');if(d)d.open=true})/* v0.99-70: 원문 칸 펼침 */;await A.locator('#smsText').fill('{고객명} 고객님, {회사} {담당}입니다. 문의 {전화}');await wait(200);
  await A.locator('[data-smsact="preview"]').click();await wait(400);
  const pv=await A.locator('#smsPrev').innerText(),sum=await A.locator('#smsSum').innerText(),md=await A.locator('#smsMode').innerText();
  ok('1 미리보기: 사람마다 자리 바꿈된 글 (고객명·담당·회사·전화)',/홍길동 고객님, 아르띠꼬 스튜디오 정진혁입니다\. 문의 1566-5904/.test(pv)&&/김영희 고객님, 아르띠꼬 스튜디오 이봄이입니다\. 문의 1566-5904/.test(pv)&&!/\{/.test(pv),pv.replace(/\n/g,' | '));
@@ -208,7 +208,7 @@ const bytes=t=>{let n=0;for(const ch of t){const c=ch.codePointAt(0);n+=c===10?2
  await MA.locator('[data-smssel]').click();await wait(500);await MA.screenshot({path:OUT+'/sms_write_m.png'});
  const inView=async sel=>MA.evaluate(s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=window.innerWidth+1&&r.top>=-1&&r.bottom<=window.innerHeight+1},sel);
  ok('7 휴대폰: 쓰기 창이 화면 안에 들어옴 (가로 넘침 없음)',await inView('#smsVeil .sheet')&&await MA.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
- await MA.locator('#smsText').fill('{고객명} 고객님, 안녕하세요. '+'가'.repeat(60));await MA.locator('[data-smsact="preview"]').click();await wait(400);await MA.screenshot({path:OUT+'/sms_preview_m.png'});
+ await MA.evaluate(()=>{const d=document.getElementById('smsRaw');if(d)d.open=true})/* v0.99-70: 원문 칸 펼침 */;await MA.locator('#smsText').fill('{고객명} 고객님, 안녕하세요. '+'가'.repeat(60));await MA.locator('[data-smsact="preview"]').click();await wait(400);await MA.screenshot({path:OUT+'/sms_preview_m.png'});
  const sb=MA.locator('[data-smsact="send"]');await sb.scrollIntoViewIfNeeded();
  ok('7 휴대폰: 미리보기 창이 화면 안에 들어오고 보내기 버튼이 눌림 (LMS 표시)',await inView('#smsVeil .sheet')&&await vis(sb)&&/LMS/.test(await MA.locator('#smsPrev').innerText())&&/LMS [12]건/.test(await MA.locator('#smsSum').innerText()),await MA.locator('#smsSum').innerText());
  await MA.close();await M.ctx.close();
