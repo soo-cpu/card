@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- 현장소통 화면 2026-12-30 v11 (서버 Code.gs v11과 짝, v9 서버와도 동작 — 직원 사진 지우기·글 날짜/공정 고치기만 '서버 v11 필요') · 직원 요청 45번: 직원도 사진 지우기(숨김)·되살리기·글/사진 고치기(날짜·공정·사진 구분·내용·사진 더 넣기), 누가·언제 표시, 고객 화면에는 버튼·숨긴 사진 없음 · 46번: 공정 완료 체크 줄마다 [사진] — 올리면 '사진 모아 보기'에 바로 · v10(확정 마감재·도면)은 배포 안 된 보관 판이라 여기에 없음 · 이전: -->
 <!-- 현장소통 화면 2026-11-27 v9 (서버 Code.gs v9과 짝, v7·v8 서버와도 동작 — 새 버튼만 '서버 v9 필요' 안내) · 공정 [완료](완료 날짜·되돌리기) · 결제 [입금 완료](날짜·되돌리기) · 공정표 엑셀(xlsx·csv)·표 붙여넣기 · 기존 현장 '공정표 추가/수정' · 고객 화면 진행률(완료 공정/전체)·완료 날짜·결제 상태 · 고객 화면 가벼운 자동 새로 고침 · 이전: -->
 <!-- 현장소통 화면 2026-11-26 v7 (서버 Code.gs v7과 짝, v6 서버와도 동작) · 사진 여러 장 한 번에(촬영 순) · 직원 원본 저장(uploadOrig) · 대표만 사진 지우기(숨김, 원본 남음) · 고객 화면 직원 정보 뺌 · 서버 주소 칸은 서버 없을 때 관리 화면에만 · 이전: -->
 <!-- 현장소통 2026-11-23 v3 · 관리 화면 직원 번호 입장(이름 고르기 → 6자리 · 이 기기 30일 기억 · 대표만 '직원 번호' 칸) · 이전 2026-11-23 v2 · 인트라넷 ‘고객 공유 페이지 열기’(프로젝트 번호로 찾기·자동 만들기·공정 날짜 맞춤 · 값은 # 뒤에서 읽고 바로 지움) · 현장 목록 검색 · 이전 2026-11-18 v1 (확인 번호·결제 일정·공정표·사진), 2026-11-06 v0 -->
@@ -214,6 +215,12 @@ footer b{color:var(--ink);font-weight:600;letter-spacing:.06em}
 .chk .act input[type=date]{width:auto;padding:8px;font-size:15px;min-height:48px}
 .btn.done{min-height:52px;min-width:96px;font-size:17px;background:var(--ok);border-color:var(--ok);color:#fff}
 .btn.undo{min-height:44px}
+/* v11: 공정 줄 [사진] · 크게 보기 [지우기] */
+.btn.sph{min-height:52px;min-width:72px;font-size:16px}
+@media(max-width:420px){.chk .act .btn.done{min-width:84px}.btn.sph{min-width:58px;padding:9px 10px}.chk .act input[type=date]{max-width:150px}}
+.chk .dt .pn{color:var(--pt2);font-weight:700}
+.lb .d{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:22px;height:44px;padding:0 16px;font-size:15px;font-weight:600;cursor:pointer}
+.hinfo{font-size:13px;color:var(--sub);margin:4px 0 10px;line-height:1.5}
 .okb{display:inline-block;background:#e6f0e8;color:var(--ok);font-weight:700;border-radius:8px;padding:4px 10px;font-size:14px}
 .stg .d{font-size:11px;font-weight:600}
 .sraw{width:100%;min-height:120px;font-size:14px;font-family:ui-monospace,Menlo,monospace}
@@ -280,6 +287,9 @@ let DEV = ""; try { DEV = localStorage.getItem("field_dev") || ""; } catch (e) {
 let DEV_AT = 0;
 const TK_END = "출입 시간이 끝났어요 (입장권·임시 열쇠) · 인트라넷에서 다시 열거나 직원 번호·비밀번호로 들어가 주세요";
 const isOwner = () => !!PW && !/^T:/.test(PW); // 관리 비밀번호로 들어온 사람(대표)
+const V11 = () => !!(D && Number(D.v) >= 11); // 서버 Code.gs v11 이상 (adminSite 응답의 v)
+const canPh = () => ADMIN && (isOwner() || V11()); // v11: 직원도 사진 지우기·되살리기 (서버가 v11 일 때). 고객 화면은 ADMIN 이 아니라 항상 거짓
+const OLD_SRV = "현장소통 서버가 옛 버전이에요 (Code.gs v11 배포 필요)";
 let NAME = ""; try { NAME = localStorage.getItem("field_name") || ""; } catch (e) {}
 let PIN = ""; try { PIN = sessionStorage.getItem("field_pin_" + CODE) || ""; } catch (e) {}
 const PHASES = ["시공 전", "시공 중", "시공 후"];
@@ -348,10 +358,10 @@ const Local = (() => {
   function pinOk(s, d) { if (!s.pin || d.pw) return; if (!d.pin) throw new Error("PIN:"); if (String(d.pin) !== s.pin) throw new Error("PIN:번호가 맞지 않아요"); }
   function pvTk() { try { return sessionStorage.getItem("field_preview_tk") || ""; } catch (e) { return ""; } }
   function admin(d) { const t = pvTk(); if (t && d.pw === "T:" + t) return; if (/^T:/.test(String(d.pw || ""))) throw new Error("직원 입장권 시간이 끝났어요"); if (d.pw !== PWD) throw new Error("비밀번호가 맞지 않아요"); }
-  function bundle(code, isAdmin, seen) {
-    const b = load();
+  function bundle(code, isAdmin, seen, own) { // v11: 숨긴 사진(hidPh)은 빼고, 관리 화면에는 되살릴 수 있는 것만 hiddenPhotos 로 (서버와 같은 규칙)
+    const b = load(), hp = b.hidPh || {}, see = id => own || (hp[id].by && hp[id].by !== "관리");
     return {
-      posts: b.posts.filter(p => p.code === code && (isAdmin || !p.hidden)).map(p => Object.assign({}, p, { isNew: !!(isAdmin && p.by === "c" && p.createdAt > (seen || "")) })),
+      posts: b.posts.filter(p => p.code === code && (isAdmin || !p.hidden)).map(p => { const o = Object.assign({}, p, { photos: (p.photos || []).filter(id => !hp[id]), isNew: !!(isAdmin && p.by === "c" && p.createdAt > (seen || "")) }); if (isAdmin) { o.hiddenPhotos = (p.photos || []).filter(id => hp[id] && see(id)); o.hiddenInfo = {}; o.hiddenPhotos.forEach(id => o.hiddenInfo[id] = { by: hp[id].by === "관리" ? "대표" : hp[id].by, at: hp[id].at }); } return o; }),
       comments: b.comments.filter(c => c.code === code && (isAdmin || !c.hidden)).map(c => Object.assign({}, c, { isNew: !!(isAdmin && c.by === "c" && c.createdAt > (seen || "")) }))
     };
   }
@@ -368,7 +378,7 @@ const Local = (() => {
     pinAdmin: () => { throw new Error("미리보기에서는 직원 번호를 정할 수 없어요 — 서버(Code.gs v5) 연결 뒤에 돼요"); },
     ticket: d => { if (!TICKET_RE.test(String(d.k || ""))) throw new Error("입장권 모양이 맞지 않아요"); const t = uid("T"); try { sessionStorage.setItem("field_preview_tk", t); } catch (e) {} return { token: t }; }, // 미리보기: 모양만 확인
     sites: d => { admin(d); const b = load(); return { sites: b.sites.filter(s => !s.hidden).map(s => Object.assign(pub(s), { pinOn: !!s.pin, proj: s.proj || "", cust: s.cust || "", pin: s.pin || "", createdAt: s.createdAt, postCount: b.posts.filter(p => p.code === s.code && !p.hidden).length, newCount: b.posts.filter(p => p.code === s.code && p.by === "c" && p.createdAt > (s.adminSeenAt || "")).length + b.comments.filter(c => c.code === s.code && c.by === "c" && c.createdAt > (s.adminSeenAt || "")).length })) }; },
-    adminSite: d => { admin(d); const s = site(d.s); const r = Object.assign({ site: Object.assign(pub(s), { pin: s.pin || "", proj: s.proj || "", cust: s.cust || "" }), pinOn: !!s.pin }, bundle(s.code, true, s.adminSeenAt)); s.adminSeenAt = nowStr(); save(); return r; },
+    adminSite: d => { admin(d); const s = site(d.s); const r = Object.assign({ site: Object.assign(pub(s), { pin: s.pin || "", proj: s.proj || "", cust: s.cust || "" }), pinOn: !!s.pin, v: 11 }, bundle(s.code, true, s.adminSeenAt, !/^T:/.test(String(d.pw)))); s.adminSeenAt = nowStr(); save(); return r; },
     addSite: d => { admin(d); if (!d.name) throw new Error("현장 이름을 적어 주세요"); const code = code24(); load().sites.push({ code, name: d.name, manager: d.manager || "", phone: d.phone || "", address: d.address || "", start: d.start || "", end: d.end || "", stages: d.stages || [], status: "진행", createdAt: nowStr(), adminSeenAt: nowStr(), payments: d.payments || [], pin: d.pin || "", proj: d.proj || "", cust: d.cust || "" }); save(); return { code }; },
     projSite: d => { admin(d); const b = load(); let s = d.s ? site(d.s) : b.sites.find(x => !x.hidden && x.proj && x.proj === d.proj); let created = false, n = 0; // 미리보기: 서버(projSite)와 같은 규칙
       if (!s) { if (!d.proj) throw new Error("프로젝트 번호가 없어요"); const st = (d.stages || []).filter(x => x.a).map(x => ({ n: x.n, s: 0, a: x.a, b: x.b || x.a })); s = { code: code24(), name: d.name || "홈퍼니싱 현장" /* 현장명은 고객 화면에 나감 — 고객 이름·프로젝트 번호 안 씀 */, manager: d.manager || "", phone: "", address: "", start: d.start || "", end: d.end || "", stages: st.length ? st : DEF_STAGES.map(n => ({ n, s: 0 })), status: "진행", createdAt: nowStr(), adminSeenAt: nowStr(), payments: [], pin: /^\d{4}$/.test(String(d.pin || "").trim()) ? String(d.pin).trim() : "", proj: d.proj, cust: d.cust || "" }; b.sites.push(s); created = true; n = st.length; }
@@ -377,7 +387,9 @@ const Local = (() => {
     updateSite: d => { admin(d); const s = site(d.s); Object.assign(s, d.fields || {}); save(); return {}; },
     adminPost: d => { admin(d); const s = site(d.s); load().posts.push({ id: uid("P"), code: s.code, date: d.date || today(), by: "a", author: d.author || "홈퍼니싱", stage: d.stage || "", kind: d.kind || "공정", text: d.text || "", important: !!d.important, photos: d.photos || [], createdAt: nowStr() }); save(); return {}; },
     importFolder: d => { admin(d); throw new Error("미리보기에서는 드라이브 폴더를 못 열어요 — 서버(Code.gs v1) 연결 뒤에 돼요"); },
-    editPost: d => { admin(d); const p = load().posts.find(x => x.id === d.id); if (!p) throw new Error("글을 찾을 수 없어요"); ["important", "hidden", "text", "kind"].forEach(k => { if (d[k] != null) p[k] = d[k]; }); save(); return {}; },
+    editPost: d => { admin(d); const b = load(), p = b.posts.find(x => x.id === d.id); if (!p) throw new Error("글을 찾을 수 없어요"); ["important", "hidden", "text", "kind", "stage", "date"].forEach(k => { if (d[k] != null) { if (["text", "kind", "stage", "date"].includes(k) && p[k] !== d[k]) (b.hist = b.hist || []).push({ code: p.code, col: "글 " + p.id + " " + k, old: p[k], at: nowStr() }); p[k] = d[k]; } }); let added = 0; (d.addPhotos || []).forEach(id => { if (!(p.photos = p.photos || []).includes(id)) { p.photos.push(id); added++; } }); save(); return { added }; },
+    /* v11 미리보기: 사진 지우기 = 숨김 표시만 (사진은 그대로 남음) · 직원 출입증도 됨 · 대표가 지운 것은 대표만 되살림 */
+    hidePhoto: d => { if (!d.pw) throw new Error("직원만 할 수 있어요"); admin(d); const b = load(), own = !/^T:/.test(String(d.pw)), hp = b.hidPh = b.hidPh || {}, on = d.hidden !== false, was = hp[d.id]; if (was && !own && (!was.by || was.by === "관리")) throw new Error("대표가 지운 사진은 대표만 되살릴 수 있어요"); if (!!was !== on) { (b.hist = b.hist || []).push({ code: d.s, col: "사진 숨김 " + d.id, old: was ? "숨김" : "보임", at: nowStr(), who: own ? "관리" : "직원" }); if (on) hp[d.id] = { by: own ? "관리" : "직원", at: nowStr() }; else delete hp[d.id]; } save(); return { hidden: on }; },
     editComment: d => { admin(d); const c = load().comments.find(x => x.id === d.id); if (c && d.hidden != null) c.hidden = d.hidden; save(); return {}; },
     savePdf: d => { admin(d); const s = site(d.s); s.pdfN = (s.pdfN == null ? -1 : s.pdfN) + 1; save(); return { name: "현장기록 " + s.name + " " + today() + " v" + s.pdfN + ".pdf", local: true }; },
     folder: d => ({ url: "" }),
@@ -468,11 +480,12 @@ async function loadAllPhotos(ids) {
 /* 사진 크게 보기 */
 function lightbox(ids, i) {
   const el = document.createElement("div"); el.className = "lb";
-  el.innerHTML = '<img alt="현장 사진"><button class="x" aria-label="닫기">×</button><button class="p" aria-label="이전">‹</button><button class="n" aria-label="다음">›</button><div class="cnt"></div>';
+  el.innerHTML = '<img alt="현장 사진"><button class="x" aria-label="닫기">×</button><button class="p" aria-label="이전">‹</button><button class="n" aria-label="다음">›</button><div class="cnt"></div>' + (canPh() ? '<button class="d" aria-label="이 사진 지우기">지우기</button>' : ''); // v11: 직원·대표만 (고객 화면에는 버튼 자체가 없음)
   const show = () => { $("img", el).src = PHOTO[ids[i]] || ""; $(".cnt", el).textContent = (i + 1) + " / " + ids.length; $(".p", el).hidden = $(".n", el).hidden = ids.length < 2; };
   el.addEventListener("click", e => {
     if (e.target.classList.contains("p")) { i = (i - 1 + ids.length) % ids.length; show(); }
     else if (e.target.classList.contains("n")) { i = (i + 1) % ids.length; show(); }
+    else if (e.target.classList.contains("d")) { el.remove(); photoDelOne(ids[i]); }
     else el.remove();
   });
   let sx = null; el.addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
@@ -680,13 +693,17 @@ function schedAdminHtml(s) {
   if (!st.length) return h + '<div class="empty">공정이 없어요. ‘공정표 추가/수정’에서 엑셀 표를 붙여 넣거나 파일을 올려 주세요.</div></section>';
   h += '<div class="meta">완료 ' + doneN(st) + ' / ' + st.length + ' 공정 · 누르면 고객 화면에 바로 보여요</div>';
   st.forEach((x, i) => {
-    h += '<div class="chk"><div><div class="nm">' + esc(x.n) + '</div><div class="dt">' + (rng(x) || "일정 없음") + '</div></div><div class="act">';
+    const pn = stagePhN(x.n); // v11: 이 공정 이름으로 올린 사진 수
+    h += '<div class="chk"><div><div class="nm">' + esc(x.n) + '</div><div class="dt">' + (rng(x) || "일정 없음") + (pn ? ' · <span class="pn">사진 ' + pn + '장</span>' : '') + '</div></div><div class="act">';
     if (x.s === 2) h += '<span class="okb">완료 ' + (x.d ? fmtDate(x.d).slice(5) : "") + '</span><button class="btn undo" data-undo="' + i + '">되돌리기</button>';
     else h += '<input type="date" data-dd="' + i + '" value="' + today() + '" aria-label="' + esc(x.n) + ' 완료 날짜"><button class="btn done" data-done="' + i + '">완료</button>';
+    h += '<button class="btn sph" data-sph="' + i + '" aria-label="' + esc(x.n) + ' 사진 첨부">사진</button>'; // v11 (직원 요청 46번)
     h += '</div></div>';
   });
-  return h + '<div class="legend">날짜를 바꾸고 누르면 그 날짜로 남아요. 잘못 눌렀으면 ‘되돌리기’.</div></section>';
+  return h + '<div class="legend">날짜를 바꾸고 누르면 그 날짜로 남아요. 잘못 눌렀으면 ‘되돌리기’. ‘사진’으로 올린 사진은 ‘사진 모아 보기’에 바로 나와요.</div></section>';
 }
+function stKey(n) { return String(n || "").replace(/\s+/g, "").toLowerCase(); }
+function stagePhN(n) { return D.posts.filter(p => !p.hidden && p.by === "a" && p.stage && stKey(p.stage) === stKey(n)).reduce((a, p) => a + (p.photos || []).length, 0); }
 function payHtml(s) {
   if (ADMIN) return payAdminHtml(s);
   const ps = (s.payments || []).filter(x => x.amt || x.due || x.paid);
@@ -738,9 +755,9 @@ function postHtml(x) {
   if (x.photos && x.photos.length) h += '<div class="pics' + (x.photos.length === 1 ? " one" : "") + '">' + x.photos.map((id, i) => '<button type="button" class="ld" data-pid="' + esc(id) + '" data-post="' + x.id + '" data-i="' + i + '" aria-label="사진 크게 보기"></button>').join("") + '</div>';
   if (cs.length) h += '<div class="cmts">' + cs.map(c => '<div class="cmt ' + c.by + (c.hidden ? " hid" : "") + '"><div class="b"><b>' + esc(c.author || (c.by === "a" ? "홈퍼니싱" : "고객")) + '</b>' + esc(c.text) + '<small>' + esc(fmtDate((c.createdAt || "").slice(5, 16))) + '</small>' + (c.isNew ? ' <span class="tag n">새 글</span>' : '') + '</div>' + (ADMIN ? '<button class="btn sm ghost" data-hc="' + c.id + '" data-v="' + (c.hidden ? 0 : 1) + '">' + (c.hidden ? "보이기" : "숨기기") + '</button>' : '') + '</div>').join("") + '</div>';
   h += '<form class="cform" data-post="' + x.id + '"><input type="text" placeholder="' + (ADMIN ? "답글 달기" : "댓글 달기") + '" maxlength="1000" aria-label="댓글"><button class="btn sm pri">등록</button></form>';
-  if (ADMIN) h += '<div class="tools"><button class="btn sm" data-imp="' + x.id + '" data-v="' + (x.important ? 0 : 1) + '">' + (x.important ? "중요 해제" : "중요 표시") + '</button><button class="btn sm" data-edit="' + x.id + '">내용 고치기</button><button class="btn sm" data-hide="' + x.id + '" data-v="' + (x.hidden ? 0 : 1) + '">' + (x.hidden ? "다시 보이기" : "숨기기") + '</button>'
-    + (isOwner() && (x.photos || []).length ? '<button class="btn sm" data-phdel="' + x.id + '">사진 지우기 (대표)</button>' : '') // v7: 대표만 · 드라이브 원본은 남음
-    + (isOwner() && (x.hiddenPhotos || []).length ? '<button class="btn sm" data-phback="' + x.id + '">지운 사진 ' + x.hiddenPhotos.length + '장 되살리기</button>' : '') + '</div>';
+  if (ADMIN) h += '<div class="tools"><button class="btn sm" data-imp="' + x.id + '" data-v="' + (x.important ? 0 : 1) + '">' + (x.important ? "중요 해제" : "중요 표시") + '</button><button class="btn sm" data-edit="' + x.id + '">' + (V11() && x.by === "a" ? "글·사진 고치기" : "내용 고치기") + '</button><button class="btn sm" data-hide="' + x.id + '" data-v="' + (x.hidden ? 0 : 1) + '">' + (x.hidden ? "다시 보이기" : "숨기기") + '</button>'
+    + (canPh() && (x.photos || []).length ? '<button class="btn sm" data-phdel="' + x.id + '">사진 지우기</button>' : '') // v7: 대표만 → v11: 직원도 (숨김 표시만 · 드라이브 원본은 남음)
+    + (canPh() && (x.hiddenPhotos || []).length ? '<button class="btn sm" data-phback="' + x.id + '">지운 사진 ' + x.hiddenPhotos.length + '장 되살리기</button>' : '') + '</div>';
   return h + '</article>';
 }
 function footerHtml() {
@@ -803,18 +820,14 @@ function bindSite() {
         await call("payDone", { s: CODE, pw: PW, n, date, undo });
         toast(undo ? n + " 입금 완료를 되돌렸어요" : n + " 입금 완료 · " + fmtDate(date || today()).slice(5)); return refresh();
       }
+      if (t.dataset.sph != null) return stagePhoto(+t.dataset.sph); // v11: 공정 줄 [사진]
       if (t.id === "schEdit") return schedForm(D.site);
       if (t.dataset.imp) { await call("editPost", { s: CODE, pw: PW, id: t.dataset.imp, important: t.dataset.v === "1" }); return refresh(); }
       if (t.dataset.hide) { if (t.dataset.v === "1" && !confirm("이 글을 고객 화면에서 숨길까요? (지워지지 않고 관리 화면에는 남아요)")) return; await call("editPost", { s: CODE, pw: PW, id: t.dataset.hide, hidden: t.dataset.v === "1" }); return refresh(); }
       if (t.dataset.hc) { await call("editComment", { s: CODE, pw: PW, id: t.dataset.hc, hidden: t.dataset.v === "1" }); return refresh(); }
       if (t.dataset.edit) { const p = D.posts.find(x => x.id === t.dataset.edit); editText(p); return; }
       if (t.dataset.phdel) { const p = D.posts.find(x => x.id === t.dataset.phdel); if (p) photoDel(p); return; }
-      if (t.dataset.phback) {
-        const p = D.posts.find(x => x.id === t.dataset.phback); if (!p || !isOwner()) return;
-        t.disabled = true;
-        for (const id of p.hiddenPhotos || []) await call("hidePhoto", { s: CODE, pw: PW, id, hidden: false });
-        toast("사진을 되살렸어요"); return refresh();
-      }
+      if (t.dataset.phback) { const p = D.posts.find(x => x.id === t.dataset.phback); if (p && canPh()) photoBack(p); return; } // v11: 고르는 창 (누가·언제 지웠는지 보임)
     } catch (err) { t.disabled = false; toast(/알 수 없는 요청/.test(err.message) ? "현장소통 서버가 옛 버전이에요 (Code.gs v9 배포 필요)" : err.message, 3500); }
   };
   app.onsubmit = async e => {
@@ -828,11 +841,12 @@ function bindSite() {
   };
 }
 /* v7: 사진 지우기 (대표만) — 고객·직원 화면에서만 빠지고 드라이브 원본·화면용 파일은 그대로. '되살리기'로 돌릴 수 있음 */
+const phErr = e => /알 수 없는 요청/.test(e.message) || (!isOwner() && /대표만 할 수 있어요/.test(e.message)) ? OLD_SRV : e.message;
 async function photoDel(p) {
-  if (!isOwner()) { toast("대표만 지울 수 있어요"); return; }
+  if (!canPh()) { toast(ADMIN ? OLD_SRV : "직원만 지울 수 있어요"); return; }
   try { await loadAllPhotos(p.photos || []); } catch (e) {}
   const sel = new Set();
-  const m = modal('<h2>사진 지우기 (대표)</h2><div class="meta">지울 사진을 눌러 고르세요. 고객·직원 화면에서만 빠지고, 드라이브 원본은 그대로 남아요. 나중에 \'되살리기\'로 돌릴 수 있어요.</div>'
+  const m = modal('<h2>사진 지우기</h2><div class="meta">지울 사진을 눌러 고르세요. 고객 화면과 이 화면에서 빠지고, 드라이브 원본은 그대로 남아요. 누가·언제 지웠는지 기록되고, \'지운 사진 되살리기\'로 돌릴 수 있어요.</div>'
     + '<div class="thumbs" id="pdG">' + p.photos.map(id => '<div data-pick="' + esc(id) + '" style="cursor:pointer">' + (PHOTO[id] ? '<img src="' + PHOTO[id] + '" alt="">' : '') + '</div>').join("") + '</div>'
     + '<div class="status err" id="pdSt"></div><div class="row"><button class="btn" data-close>취소</button><button class="btn pri" id="pdGo" disabled>고른 사진 지우기</button></div>');
   $("#pdG", m).onclick = e => {
@@ -844,16 +858,95 @@ async function photoDel(p) {
   $("#pdGo", m).onclick = async () => {
     const b = $("#pdGo", m); b.disabled = true;
     try { for (const id of sel) await call("hidePhoto", { s: CODE, pw: PW, id, hidden: true }); m.remove(); toast(sel.size + "장 지웠어요 · 드라이브 원본은 남아 있어요", 3000); refresh(); }
-    catch (e) { $("#pdSt", m).textContent = /알 수 없는 요청/.test(e.message) ? "현장소통 서버가 옛 버전이에요 (Code.gs v7 배포 필요)" : e.message; b.disabled = false; }
+    catch (e) { $("#pdSt", m).textContent = phErr(e); b.disabled = false; }
+  };
+}
+/* v11: 크게 보기에서 한 장 지우기 (화면 안 확인 창) */
+function photoDelOne(id) {
+  if (!canPh() || !id) return;
+  const m = modal('<h2>이 사진을 지울까요?</h2><div class="thumbs"><div>' + (PHOTO[id] ? '<img src="' + PHOTO[id] + '" alt="">' : '') + '</div></div><div class="meta">고객 화면과 이 화면에서 빠져요. 드라이브 원본은 그대로 남고, 그 글의 \'지운 사진 되살리기\'로 돌릴 수 있어요.</div>'
+    + '<div class="status err" id="p1St"></div><div class="row"><button class="btn" data-close>취소</button><button class="btn pri" id="p1Go">지우기</button></div>');
+  $("#p1Go", m).onclick = async () => {
+    const b = $("#p1Go", m); b.disabled = true;
+    try { await call("hidePhoto", { s: CODE, pw: PW, id, hidden: true }); m.remove(); toast("지웠어요 · 드라이브 원본은 남아 있어요", 3000); refresh(); }
+    catch (e) { $("#p1St", m).textContent = phErr(e); b.disabled = false; }
+  };
+}
+/* v11: 지운 사진 되살리기 — 누가·언제 지웠는지 보여 주고 고른 것만 되살림 (직원은 직원이 지운 것만 목록에 옴) */
+async function photoBack(p) {
+  const ids = (p.hiddenPhotos || []).slice(), info = p.hiddenInfo || {};
+  try { await loadAllPhotos(ids); } catch (e) {}
+  const sel = new Set(ids), grp = {};
+  ids.forEach(id => { const x = info[id] || {}, k = (x.by || "대표") + (x.at ? " · " + fmtDate(String(x.at).slice(5, 16)) : ""); grp[k] = (grp[k] || 0) + 1; });
+  const m = modal('<h2>지운 사진 되살리기</h2><div class="hinfo">' + Object.keys(grp).map(k => "지운 사람 " + esc(k) + " (" + grp[k] + "장)").join("<br>") + '</div><div class="meta">되살릴 사진만 남기고, 뺄 사진은 눌러서 빼세요. 되살리면 고객 화면에도 다시 보여요.</div>'
+    + '<div class="thumbs" id="pbG">' + ids.map(id => '<div data-pick="' + esc(id) + '" style="cursor:pointer;outline:3px solid var(--ok)">' + (PHOTO[id] ? '<img src="' + PHOTO[id] + '" alt="">' : '') + '</div>').join("") + '</div>'
+    + '<div class="status err" id="pbSt"></div><div class="row"><button class="btn" data-close>취소</button><button class="btn pri" id="pbGo">' + ids.length + '장 되살리기</button></div>');
+  $("#pbG", m).onclick = e => {
+    const d = e.target.closest("[data-pick]"); if (!d) return; const id = d.dataset.pick;
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    d.style.outline = sel.has(id) ? "3px solid var(--ok)" : ""; d.style.opacity = sel.has(id) ? "" : ".45";
+    $("#pbGo", m).disabled = !sel.size; $("#pbGo", m).textContent = sel.size + "장 되살리기";
+  };
+  $("#pbGo", m).onclick = async () => {
+    const b = $("#pbGo", m); b.disabled = true;
+    try { for (const id of sel) await call("hidePhoto", { s: CODE, pw: PW, id, hidden: false }); m.remove(); toast(sel.size + "장 되살렸어요"); refresh(); }
+    catch (e) { $("#pbSt", m).textContent = phErr(e); b.disabled = false; }
+  };
+}
+/* v11 (직원 요청 46번): 공정 완료 체크 줄의 [사진] — 그 공정 이름으로 글을 하나 만들어 사진을 붙임 → '사진 모아 보기'(사진 구분 탭)와 날짜별 기록에 바로 */
+function stagePhoto(i) {
+  const x = D.site.stages[i]; if (!x) return;
+  const m = modal('<h2>' + esc(x.n) + ' 사진 첨부</h2><div class="meta">올린 사진은 \'사진 모아 보기\'와 날짜별 기록에 바로 나와요 (고객 화면에도 보여요).</div>'
+    + '<div class="row"><div><label class="f">날짜</label><input type="date" id="spD" value="' + esc(x.s === 2 && x.d ? x.d : today()) + '"></div><div><label class="f">사진 구분</label><select id="spK"><option>시공 중</option><option>시공 전</option><option>시공 후</option></select></div></div>'
+    + '<label class="f">메모 (선택)</label><textarea id="spT" style="min-height:70px" maxlength="2000" placeholder="' + esc(x.n + (x.s === 2 ? " 완료 사진" : " 사진")) + '"></textarea><div id="spP" style="margin-top:8px"></div>'
+    + '<div class="status" id="spSt"></div><div class="row"><button class="btn" data-close>취소</button><button class="btn pri" id="spGo">올리기</button></div>', true);
+  const pk = picker($("#spP", m));
+  $("#spGo", m).onclick = async () => {
+    const st = $("#spSt", m), b = $("#spGo", m);
+    if (!pk.files.length) { st.className = "status err"; st.textContent = "사진을 골라 주세요"; return; }
+    b.disabled = true; st.className = "status";
+    try {
+      const up = await uploadAll(pk.files, st, true), kind = $("#spK", m).value;
+      st.textContent = "저장 중…";
+      await call("adminPost", { s: CODE, pw: PW, date: $("#spD", m).value, stage: x.n, kind, author: D.site.manager || "홈퍼니싱", text: $("#spT", m).value.trim() || x.n + (x.s === 2 ? " 완료 사진" : " 사진"), photos: up.ids, from: "stage" });
+      GTAB = kind; m.remove();
+      toast(x.n + " 사진 " + up.ids.length + "장 올렸어요" + (up.miss ? " · 원본 " + up.miss + "장은 못 올렸어요" : ""), up.miss ? 4500 : 2500);
+      await refresh();
+    } catch (e) { st.className = "status err"; st.textContent = e.message + " — 다시 눌러 주세요"; b.disabled = false; }
   };
 }
 function editText(p) {
+  if (V11() && p.by === "a") return editPostForm(p); // v11: 회사 글은 날짜·공정·사진 구분·사진 더 넣기까지 (고객 글은 예전처럼 내용만)
   const m = modal('<h2>내용 고치기</h2><textarea id="eT" style="min-height:160px">' + esc(p.text) + '</textarea><div class="meta" style="margin:6px 0 12px">고치기 전 내용은 기록에 남아요.</div><div class="row"><button class="btn" data-close>취소</button><button class="btn pri" id="eGo">저장</button></div>');
   $("#eGo", m).onclick = async () => { try { await call("editPost", { s: CODE, pw: PW, id: p.id, text: $("#eT", m).value }); m.remove(); refresh(); } catch (e) { toast(e.message); } };
 }
-function modal(html) {
+/* v11: 글·사진 고치기 (직원·대표) — 바뀐 칸만 보냄. 고치기 전 값은 서버 '옛 값' 탭에 남음. 사진을 빼는 것은 '사진 지우기'(숨김) */
+function editPostForm(p) {
+  const st = D.site.stages || [], inSt = st.some(x => x.n === p.stage), kinds = PHASES.concat(["공지"]), opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + '>' + esc(t) + '</option>';
+  const m = modal('<h2>글·사진 고치기</h2><div class="row"><div><label class="f">날짜</label><input type="date" id="eD" value="' + esc(p.date || "") + '"></div><div><label class="f">공정</label><select id="eS">' + st.map(x => opt(x.n, x.n, p.stage)).join("") + (p.stage && !inSt ? opt(p.stage, p.stage, p.stage) : "") + opt("", "기타·공지", p.stage || "") + '</select></div>'
+    + '<div><label class="f">사진 구분</label><select id="eK">' + kinds.map(k => opt(k, k, p.kind)).join("") + (kinds.includes(p.kind) ? "" : opt(p.kind || "", p.kind || "구분 없음", p.kind || "")) + '</select></div></div>'
+    + '<label class="f">내용</label><textarea id="eT" style="min-height:140px" maxlength="4000">' + esc(p.text) + '</textarea><label class="f">사진 더 넣기 (지금 ' + (p.photos || []).length + '장)</label><div id="eP"></div>'
+    + '<div class="meta" style="margin:6px 0 12px">고치기 전 값은 기록에 남아요. 사진을 빼려면 닫고 \'사진 지우기\'를 눌러 주세요.</div><div class="status" id="eSt"></div><div class="row"><button class="btn" data-close>취소</button><button class="btn pri" id="eGo">저장</button></div>', true);
+  const pk = picker($("#eP", m));
+  $("#eGo", m).onclick = async () => {
+    const stEl = $("#eSt", m), b = $("#eGo", m), d = { s: CODE, pw: PW, id: p.id };
+    if ($("#eT", m).value !== (p.text || "")) d.text = $("#eT", m).value;
+    if ($("#eD", m).value && $("#eD", m).value !== p.date) d.date = $("#eD", m).value;
+    if ($("#eS", m).value !== (p.stage || "")) d.stage = $("#eS", m).value;
+    if ($("#eK", m).value !== (p.kind || "")) d.kind = $("#eK", m).value;
+    if (Object.keys(d).length === 3 && !pk.files.length) { m.remove(); return; }
+    b.disabled = true; stEl.className = "status";
+    try {
+      let miss = 0;
+      if (pk.files.length) { const up = await uploadAll(pk.files, stEl, true); d.addPhotos = up.ids; miss = up.miss; }
+      stEl.textContent = "저장 중…";
+      await call("editPost", d); m.remove(); toast(miss ? "고쳤어요 · 원본 " + miss + "장은 못 올렸어요" : "고쳤어요", miss ? 4500 : 2200); refresh();
+    } catch (e) { stEl.className = "status err"; stEl.textContent = e.message + " — 다시 눌러 주세요"; b.disabled = false; }
+  };
+}
+function modal(html, keep) { // keep: 바깥을 눌러도 안 닫힘 (사진을 고르던 창이 실수로 닫히지 않게)
   const m = document.createElement("div"); m.className = "modal"; m.innerHTML = '<div class="box">' + html + '</div>';
-  m.addEventListener("click", e => { if (e.target === m || e.target.hasAttribute("data-close")) m.remove(); });
+  m.addEventListener("click", e => { if ((e.target === m && !keep) || e.target.hasAttribute("data-close")) m.remove(); });
   document.body.appendChild(m); return m;
 }
 
