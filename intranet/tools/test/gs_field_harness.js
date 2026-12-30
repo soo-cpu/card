@@ -25,9 +25,10 @@ module.exports=function makeServer(opt){opt=opt||{};
   let fid=0;const items={};st.drive={items,fail:{}};
   const iter=a=>{let i=0;return {hasNext:()=>i<a.length,next:()=>a[i++]}};
   const kids=(id,kind)=>Object.keys(items).filter(k=>items[k].parent===id&&items[k].kind===kind);
-  const fileObj=id=>({getId:()=>id,getUrl:()=>'https://drive.test/x/'+id,getName:()=>items[id].name,getSize:()=>items[id].size||0,getMimeType:()=>items[id].mime||'',getDateCreated:()=>new Date(),getBlob:()=>Utilities.newBlob([],items[id].mime)});
-  function folderObj(id){if(!items[id])items[id]={kind:'folder',name:id,parent:''};return {getId:()=>id,getUrl:()=>'https://drive.test/f/'+id,getName:()=>items[id].name,
-    createFolder:x=>{if(st.drive.fail.folder)throw new Error('drive fail');const nid='folder'+(++fid);items[nid]={kind:'folder',name:String(x),parent:id};return folderObj(nid)},
+  const fileObj=id=>({getId:()=>id,getUrl:()=>'https://drive.test/x/'+id,getName:()=>items[id].name,getSize:()=>items[id].size||0,getMimeType:()=>items[id].mime||'',isTrashed:()=>!!items[id].trashed,getDateCreated:()=>new Date(),getBlob:()=>Utilities.newBlob([],items[id].mime)});
+  function folderObj(id){if(st.drive.fail.open&&st.drive.fail.open(id))throw new Error('no access');if(!items[id])items[id]={kind:'folder',name:id,parent:''};return {getId:()=>id,getUrl:()=>'https://drive.test/f/'+id,getName:()=>items[id].name,isTrashed:()=>!!items[id].trashed,getParents:()=>iter(items[id].parent?[items[id].parent].map(folderObj):[]),
+    getFilesByName:x=>iter(kids(id,'file').filter(k=>items[k].name===String(x)).map(fileObj)),
+    createFolder:x=>{if(st.drive.fail.folder===true||typeof st.drive.fail.folder==='function'&&st.drive.fail.folder(id))throw new Error('drive fail');const nid='folder'+(++fid);items[nid]={kind:'folder',name:String(x),parent:id};return folderObj(nid)},
     getFoldersByName:x=>iter(kids(id,'folder').filter(k=>items[k].name===String(x)).map(folderObj)),getFolders:()=>iter(kids(id,'folder').map(folderObj)),
     getFiles:()=>iter(kids(id,'file').map(fileObj)),
     createFile:b=>{if(st.drive.fail.file&&st.drive.fail.file(id))throw new Error('drive fail');const nid='file'+(++fid);items[nid]={kind:'file',name:b&&b._name||'',parent:id,mime:b&&b.getContentType?b.getContentType():'',size:b&&b.getBytes?b.getBytes().length:0};return fileObj(nid)}}}

@@ -88,10 +88,19 @@
  *  - 공정 완료 옆 사진 첨부: 화면이 adminPost 에 from:'stage' 로 보냄 → '공정·결제 기록' 탭에 '사진 첨부 N장' 한 줄. 글의 공정 칸은 40자까지 (공정 이름 길이와 같게)
  *    사진은 글의 사진 구분(시공 전·중·후)에 따라 '사진 모아 보기'에 그대로 나옴 (새 저장 자리 없음)
  *  - adminSite 응답에 v:11 (화면이 새 버튼을 보일지 정함)
+ *
+ * v12에서 바꾼 것 (2026-12-30 · 대표 지시 "현장 사진은 구글 드라이브의 그 현장 폴더에 모은다" · 새 권한(OAuth 범위) 없음)
+ *  - 사진 원본이 가는 곳: 인트라넷 '폴더 링크'의 현장 폴더(공유 드라이브 '현장관리' › 년 › 월 › 현장) 안 사진 폴더('01. 사진'·'사진' 등, 없으면 '01. 사진' 하나만 만듦)
+ *    링크가 없거나, 현장 폴더인지 확인이 안 되거나, 쓰기 권한이 없으면 → 예전처럼 사진 폴더에 저장하고 까닭을 '기록' 탭에. 이름으로 추측해 넣지 않음. 현장 폴더는 만들지 않음
+ *  - 폴더 ID 는 projSite·addSite 의 folder 로만 받음 (직원 출입증·관리 비밀번호). '현장' 탭 19번째 '원본 폴더ID' + 20번째 '원본 폴더 확인'(인트라넷 링크면 '현장 폴더')
+ *    이미 링크로 정해진 폴더가 있고 다른 폴더가 오면 바꾸지 않고 dir:'diff' 만 알림 → 직원이 화면에서 확인하면(folderChange) 옛 값을 '옛 값' 탭에 남기고 바꿈
+ *  - 응답에는 폴더 ID 를 넣지 않음 (직원에게도 연결됨/안 됨만, 고객 응답에는 이 칸 자체가 없음)
+ *  - 같은 이름·크기의 파일이 이미 사진 폴더에 있으면 새로 만들지 않고 그 파일을 씀 · 지우거나 옮기는 동작 없음
+ *  - 전부터 있던 사진·원본은 그대로 (옮기지 않음)
  */
 
 var TAB = {
-  sites:    ['현장', ['코드','현장명','담당자','연락처','주소','착공일','준공예정일','공정(JSON)','상태','폴더ID','만든 시각','관리자 확인 시각','고객 최근 글','숨김','메모','결제(JSON)','고객 확인 번호','고객 이름','원본 폴더ID']],
+  sites:    ['현장', ['코드','현장명','담당자','연락처','주소','착공일','준공예정일','공정(JSON)','상태','폴더ID','만든 시각','관리자 확인 시각','고객 최근 글','숨김','메모','결제(JSON)','고객 확인 번호','고객 이름','원본 폴더ID','원본 폴더 확인']],
   posts:    ['글',   ['글ID','현장코드','날짜','작성(회사/고객)','이름','공정','종류','내용','중요','사진ID(JSON)','작성 시각','숨김','고친 시각']],
   comments: ['댓글', ['댓글ID','현장코드','글ID','작성(회사/고객)','이름','내용','작성 시각','숨김']],
   photos:   ['사진', ['파일ID','현장코드','올린 시각','작성(회사/고객)','파일 이름','숨김','원본ID','촬영 시각','숨긴 사람','숨긴 때']],   // v7: 6~8번째 칸 · v11: 9~10번째 칸 (마지막으로 지우거나 되살린 사람·시각)
@@ -114,7 +123,7 @@ var PHASES = ['시공 전', '시공 중', '시공 후'];
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.a === 'img') return imgGen_(e.parameter);   // 시안 이미지 (Imagen.gs)
-  return out_({ ok: true, msg: '현장소통 서버 동작 중', v: 11 });
+  return out_({ ok: true, msg: '현장소통 서버 동작 중', v: 12 });
 }
 
 function doPost(e) {
@@ -392,19 +401,103 @@ function siteFolder_(r) {
   return f;
 }
 /* v7: 사진 원본 폴더 '현장명_고객명' — 부모 = '설정' 탭 '현장 원본 폴더ID'(공유 드라이브의 현장 폴더 모음), 비면 사진 폴더.
-   같은 이름 폴더가 이미 있으면 그것을 씀(새로 만들지 않음). 찾은·만든 폴더 ID 는 '현장' 탭 19번째 칸에. 잠금 안에서 부름 */
+   같은 이름 폴더가 이미 있으면 그것을 씀(새로 만들지 않음). 찾은·만든 폴더 ID 는 '현장' 탭 19번째 칸에. 잠금 안에서 부름 (v12: 인트라넷 폴더 링크가 있으면 origFolder_ 가 먼저 그쪽으로) */
 function folderName_(s) { return String(s || '').replace(/[\\\/:*?"<>|\u0000-\u001F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); }
-function origFolder_(r) {
-  if (r[18]) { try { return DriveApp.getFolderById(r[18]); } catch (x) {} }
+function autoFolder_(r) {   // 링크가 없을 때 (v7 방식 그대로)
   var parent = null, pid = setting_('현장 원본 폴더ID');
   if (pid) { try { parent = DriveApp.getFolderById(pid); } catch (x) { parent = null; } }
   if (!parent) parent = root_();
   var name = folderName_(r[1]) || '홈퍼니싱 현장', cust = folderName_(r[17]);
   name = cust ? name + '_' + cust : name + '_' + String(r[0]).slice(0, 6);   // 고객 이름이 없으면 코드 앞 6자리로 (같은 이름 현장끼리 섞이지 않게)
-  var it = parent.getFoldersByName(name), f = it.hasNext() ? it.next() : parent.createFolder(name);
+  var it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+/* v12: 원본이 갈 폴더 { f: 폴더, site: 현장 폴더의 사진 폴더인지, why: 현장 폴더로 못 간 까닭 }. 잠금 안에서 부름 */
+function origFolder_(r) {
+  var id = String(r[18] || ''), linked = String(r[19] || '') === DIR_OK;
+  if (id) {
+    var cache = CacheService.getScriptCache(), k = 'odir_' + r[0] + '_' + id, hit = cache.get(k);
+    if (hit) { try { var h = DriveApp.getFolderById(hit); if (!h.isTrashed()) return { f: h, site: true, why: '' }; } catch (x) {} }
+    var d = siteDir_(id, true);
+    if (d.ok) { cache.put(k, d.photo.getId(), 600); return { f: d.photo, site: true, why: '' }; }
+    if (!linked && d.out) { try { return { f: DriveApp.getFolderById(id), site: false, why: '' }; } catch (x) {} }   // v7 이 자동으로 만든 폴더 · 대표가 시트에 적은 다른 폴더는 예전 그대로
+    return { f: autoFolder_(r), site: false, why: d.why };   // 칸은 그대로 둠 (다음에 되면 다시 현장 폴더로)
+  }
+  var f = autoFolder_(r);
   ensureCols_('sites');
   setCell_('sites', r._row, 18, f.getId());
-  return f;
+  return { f: f, site: false, why: '' };
+}
+/* ---------- v12: 현장 폴더 확인 ---------- */
+var SITE_DRIVE_ID = '0AJ-UqRUzUqsGUk9PVA';   // 공유 드라이브 '현장관리' (년 › 월 › 현장). 이 밖의 폴더에는 넣지 않음
+var DIR_OK = '현장 폴더', PHOTO_DIR = '01. 사진';
+function nfc_(s) { s = String(s || ''); try { s = s.normalize('NFC'); } catch (x) {} return s.trim(); }
+/* 사진 폴더 이름인지: 0 = 아님, 1 = '01. 사진', 2 = '사진', 3 = '현장사진' 등 (작을수록 먼저). '방화판설치사진' 같은 것은 아님 */
+function photoDirRank_(name) {
+  var t = nfc_(name), m = /^(\d{1,2}\s*[.)_-]?\s*)?(현장|공사|시공)?\s*사진\s*(모음|자료|폴더|첩)?$/.exec(t);
+  if (!m) return 0;
+  return m[2] || m[3] ? 3 : m[1] ? 1 : 2;
+}
+function isMonthDir_(name) { return /^(\d{4}\s*년?[\s.-]*)?\d{1,2}\s*월?$/.test(nfc_(name)); }
+function isYearDir_(name) { return /^\d{4}\s*년$/.test(nfc_(name)); }
+/* 폴더 ID 가 진짜 현장 폴더인지 위로 올라가며 확인하고 그 안의 사진 폴더를 찾음 (make 면 없을 때 '01. 사진' 하나만 만듦).
+   { ok, photo, why, out: 현장관리 드라이브 밖 } — 확신이 없으면 항상 ok:false (잘못된 현장에 넣지 않게) */
+function siteDir_(id, make) {
+  var f, chain = [], cur, p, top = '';
+  try { f = DriveApp.getFolderById(id); if (f.isTrashed()) return { ok: false, why: '폴더가 휴지통에 있어요' }; f.getName(); }
+  catch (x) { return { ok: false, why: '폴더를 열 수 없어요 (주소·권한 확인)' }; }
+  if (id === SITE_DRIVE_ID) return { ok: false, why: '현장 폴더가 아니라 드라이브 맨 위예요' };
+  try {
+    for (cur = f; cur && chain.length < 8; cur = p) {
+      chain.push(cur.getName());
+      p = cur.getParents(); p = p.hasNext() ? p.next() : null;
+      if (!p) { top = 'out'; break; }
+      if (p.getId() === SITE_DRIVE_ID) { top = 'in'; break; }
+    }
+  } catch (x) { return { ok: false, why: '폴더 위치를 확인하지 못했어요' }; }
+  if (top !== 'in') return { ok: false, out: top === 'out', why: '공유 드라이브 현장관리 안의 폴더가 아니에요' };
+  var par = chain[1] || '';
+  if (!isYearDir_(chain[chain.length - 1])) return { ok: false, why: '현장관리의 년도 폴더 안이 아니에요' };
+  if (chain.length < 2 || isMonthDir_(chain[0])) return { ok: false, why: '현장 폴더가 아니라 년·월 폴더예요' };
+  var underMonth = isMonthDir_(par) || isYearDir_(par);
+  if (photoDirRank_(chain[0])) return underMonth ? { ok: false, why: '어느 현장의 사진 폴더인지 알 수 없어요' } : { ok: true, photo: f, why: '' };
+  var best = null, rank = 9;
+  try {
+    var it = f.getFolders();
+    while (it.hasNext()) {
+      var c = it.next(), n = photoDirRank_(c.getName());
+      if (!n || c.isTrashed()) continue;
+      if (n < rank || (n === rank && (c.getName() + c.getId()) < (best.getName() + best.getId()))) { best = c; rank = n; }
+    }
+  } catch (x) { return { ok: false, why: '폴더 안을 읽지 못했어요' }; }
+  if (best) return { ok: true, photo: best, why: '' };
+  if (!underMonth) return { ok: false, why: '현장 폴더가 아니라 그 안의 폴더예요' };
+  if (!make) return { ok: true, photo: null, why: '' };
+  try { return { ok: true, photo: f.createFolder(PHOTO_DIR), why: '' }; } catch (x) { return { ok: false, why: '현장 폴더에 쓰기 권한이 없어요' }; }
+}
+function dirId_(v) { var m = /^[A-Za-z0-9_-]{10,80}$/.exec(String(v == null ? '' : v).trim()); return m ? m[0] : ''; }
+/* 직원 요청(projSite·addSite)으로만 부름. 돌려주는 값: { dir: '' | set | same | diff | bad, dirWhy } — 폴더 ID 는 돌려주지 않음 */
+function setDir_(code, folder, proj, who, change) {
+  if (!folder) return { dir: '' };
+  var id = dirId_(folder), r = site_(code);
+  if (!id) return { dir: 'bad', dirWhy: '폴더 주소가 아니에요' };
+  if (proj && projOf_(r) && projOf_(r) !== proj) { log_('현장 폴더 연결 안 함', code, who, '다른 프로젝트의 현장이에요 ' + proj); return { dir: 'bad', dirWhy: '이 현장은 다른 프로젝트 번호로 등록돼 있어요' }; }
+  if (String(r[18] || '') === id && String(r[19] || '') === DIR_OK) return { dir: 'same' };
+  var d = siteDir_(id, false);
+  if (!d.ok) { log_('현장 폴더 연결 안 함', code, who, d.why); return { dir: 'bad', dirWhy: d.why }; }
+  var curOk = !!r[18] && String(r[18]) !== id && (String(r[19] || '') === DIR_OK || siteDir_(String(r[18]), false).ok);   // 지금 칸도 진짜 현장 폴더인지 (잠금 밖에서 미리)
+  var res = withSite_(code, function (x) {
+    var old = String(x[18] || '');
+    if (old !== String(r[18] || '')) return { dir: '' };   // 그 사이 다른 요청이 바꿈 → 다음에 열 때 다시
+    if (curOk && !change) return { dir: 'diff' };
+    ensureCols_('sites');
+    if (old && old !== id) keepOld_(code, '원본 폴더ID', old, who, curOk ? '직원 확인 뒤 인트라넷 폴더 링크로 바꿈' : '인트라넷 폴더 링크로 맞춤 (전 폴더의 사진은 그대로)');
+    setCell_('sites', x._row, 18, id);
+    setCell_('sites', x._row, 19, DIR_OK);
+    return { dir: 'set' };
+  });
+  if (res.dir === 'set') log_('현장 폴더 연결', code, who, proj);
+  return res;
 }
 function monthFolder_(r) {
   var f = siteFolder_(r), m = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM');
@@ -772,17 +865,28 @@ var ACTIONS = {
     if (!p) throw new Error('사진을 찾을 수 없어요');
     if (p[6]) return { origId: p[6], already: true };   // 같은 원본을 두 번 넣지 않음
     // v8: 큰 원본을 드라이브에 쓰는 동안은 잠금을 잡지 않음 (고객 확인 번호·다른 직원 올리기가 잠금을 기다리다 실패하지 않게)
-    var folder, lock = LockService.getScriptLock(); lock.waitLock(25000);
-    try { folder = origFolder_(site_(req.s)); } finally { SpreadsheetApp.flush(); lock.releaseLock(); }   // 폴더 찾기·만들기·현장 칸 적기만 잠금 안에서
-    var stamp = (p[7] || p[2] || now_()).replace(/[^0-9]/g, '').slice(0, 14);
-    var f = folder.createFile(Utilities.newBlob(bytes, m[1], stamp.slice(0, 8) + '_' + stamp.slice(8) + '_' + base));
+    var to, lock = LockService.getScriptLock(); lock.waitLock(25000);
+    try { to = origFolder_(site_(req.s)); } finally { SpreadsheetApp.flush(); lock.releaseLock(); }   // 폴더 찾기·만들기·현장 칸 적기만 잠금 안에서
+    var stamp = (p[7] || p[2] || now_()).replace(/[^0-9]/g, '').slice(0, 14), fname = stamp.slice(0, 8) + '_' + stamp.slice(8) + '_' + base, f = null;
+    if (to.site) {   // v12: 현장 폴더의 사진 폴더. 안 되면 아래에서 예전 자리로 — 사진은 잃지 않음
+      try {
+        var same = to.f.getFilesByName(fname);
+        while (!f && same.hasNext()) { var g = same.next(); if (g.getSize() === bytes.length && !g.isTrashed()) f = g; }   // 같은 사진을 두 번 → 있는 파일을 씀
+        if (!f) f = to.f.createFile(Utilities.newBlob(bytes, m[1], fname));
+      } catch (x) { f = null; to = { f: null, site: false, why: '현장 폴더에 저장하지 못했어요 (' + clean_(x && x.message || x, 80) + ')' }; }
+    }
+    if (!f) {
+      if (!to.f) { lock = LockService.getScriptLock(); lock.waitLock(25000); try { to.f = autoFolder_(site_(req.s)); } finally { lock.releaseLock(); } }
+      f = to.f.createFile(Utilities.newBlob(bytes, m[1], fname));
+    }
+    if (to.why) log_('원본을 사진 폴더에 저장', r[0], who, to.why + ' · ' + f.getId());
     lock = LockService.getScriptLock(); lock.waitLock(25000);
     try {
       p = findP();
       if (!p) throw new Error('사진을 찾을 수 없어요');
-      if (p[6]) return { origId: p[6], already: true };   // 그 사이 같은 사진 원본이 먼저 들어감 (방금 만든 파일은 지우지 않고 둠)
+      if (p[6]) return { origId: p[6], already: true, site: to.site };   // 그 사이 같은 사진 원본이 먼저 들어감 (방금 만든 파일은 지우지 않고 둠)
       setCell_('photos', p._row, 6, f.getId());
-      return { origId: f.getId() };
+      return { origId: f.getId(), site: to.site, why: to.why };   // v12: site = 현장 폴더에 들어감
     } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
   },
   /* v7: 사진 삭제 = 숨김 표시만 (드라이브 원본·화면용 파일은 지우지 않음). hidden:false 면 되살림
@@ -1022,7 +1126,7 @@ var ACTIONS = {
     var r = site_(req.s), b = bundle_(r[0], true, r[11], isOwnerReq_(who, req));   // v8
     setCell_('sites', r._row, 11, now_());
     var s = sitePublic_(r), x = adminExtra_(r); s.pin = x.pin; s.proj = x.proj; s.cust = x.cust;
-    return { site: s, posts: b.posts, comments: b.comments, pinOn: !!x.pin, defStages: defStages_(), payStages: PAY_STAGES, v: 11 };   // v9 · v11: 서버 판 번호
+    return { site: s, posts: b.posts, comments: b.comments, pinOn: !!x.pin, defStages: defStages_(), payStages: PAY_STAGES, dirOn: String(r[19] || '') === DIR_OK, v: 12 };   // v9 · v11: 서버 판 번호 · v12: dirOn = 현장 폴더에 연결됨 (폴더 ID 는 안 보냄)
   },
   /* v3: 인트라넷 '고객 공유 페이지 열기' — proj 로 찾기/만들기, 공정표 날짜 맞추기 (s 가 오면 그 현장) */
   projSite: function (req) {
@@ -1057,7 +1161,9 @@ var ACTIONS = {
     } finally { lock.releaseLock(); }
     if (created) { try { siteFolder_(r); } catch (x) {} log_('현장 자동 생성', r[0], who, r[1] + ' · ' + proj + (pin ? ' · 확인 번호 있음' : ' · 확인 번호 없음')); }
     else if (schedN || custFilled) log_('인트라넷 맞춤', r[0], who, (schedN ? '공정표 ' + schedN + '단계' : '') + (custFilled ? ' 고객 이름' : ''));
-    return { code: r[0], created: created, sched: schedN, pinOn: !!String(r[16] || pin || '').trim() };
+    var dr = { dir: '' };
+    try { dr = setDir_(r[0], req.folder, proj, who, req.folderChange === true); } catch (x) { log_('현장 폴더 연결 실패', r[0], who, String(x && x.message || x)); }   // v12: 폴더 때문에 현장 열기가 막히지 않게
+    return { code: r[0], created: created, sched: schedN, pinOn: !!String(r[16] || pin || '').trim(), dir: dr.dir, dirWhy: dr.dirWhy || '' };
   },
   addSite: function (req) {
     var who = admin_(req);
@@ -1079,7 +1185,9 @@ var ACTIONS = {
     } finally { lock.releaseLock(); }
     var r = site_(code); siteFolder_(r);
     log_('현장 추가', code, who, name + (proj ? ' · ' + proj : '') + (stages.length ? ' · 공정 ' + stages.length + '단계' : ''));
-    return { code: code, stages: stages, warn: warn };
+    var dr = { dir: '' };
+    try { dr = setDir_(code, req.folder, proj, who, false); } catch (x) { log_('현장 폴더 연결 실패', code, who, String(x && x.message || x)); }   // v12
+    return { code: code, stages: stages, warn: warn, dir: dr.dir, dirWhy: dr.dirWhy || '' };
   },
   updateSite: function (req) {
     var who = admin_(req);
@@ -1313,7 +1421,7 @@ function setup() {
   ensureCols_('photos');  // v7: 숨김 · 원본ID · 촬영 시각 머리글 (관리 비밀번호는 시트에 만들지 않음 — 스크립트 속성 ADMIN_PW)
   ensurePinSettings_();   // v5: '직원 이름' 줄
   ensureSchedSettings_(); // v9: '기본 공정' 줄 (있으면 그대로) · '공정·결제 기록' 탭은 위 TAB 에서 (있으면 그대로)
-  if (!rows_('settings').some(function (x) { return x[0] === '현장 원본 폴더ID'; })) append_('settings', ['현장 원본 폴더ID', '', 'v7: 사진 원본이 갈 공유 드라이브 폴더 ID (그 안에 현장명_고객명 폴더가 생김). 비우면 사진 폴더 안에']);
+  if (!rows_('settings').some(function (x) { return x[0] === '현장 원본 폴더ID'; })) append_('settings', ['현장 원본 폴더ID', '', 'v7: 인트라넷 폴더 링크가 없는 현장의 사진 원본이 갈 폴더 ID (그 안에 현장명_고객명 폴더가 생김). 비우면 사진 폴더 안에']);
   salt_(true);            // v5: PIN_SALT 가 없으면 무작위로 만듦 (있으면 그대로)
   if (!setting_('사진 폴더ID')) append_('settings', ['사진 폴더ID', root_().getId(), '현장별 폴더가 이 안에 생김']);
   seedTest_();

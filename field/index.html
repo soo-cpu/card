@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- 현장소통 화면 2026-12-30 v12 (서버 Code.gs v12와 짝, v9·v11 서버와도 동작) · 대표 지시: 사진 원본은 인트라넷 폴더 링크의 현장 폴더(‘01. 사진’)로 — 인트라넷에서 열 때 폴더 번호를 # 뒤로 받아 서버에 한 번 알림, 직원 화면에만 연결 여부 표시(폴더 주소는 안 보임) · 이전: -->
 <!-- 현장소통 화면 2026-12-30 v11 (서버 Code.gs v11과 짝, v9 서버와도 동작 — 직원 사진 지우기·글 날짜/공정 고치기만 '서버 v11 필요') · 직원 요청 45번: 직원도 사진 지우기(숨김)·되살리기·글/사진 고치기(날짜·공정·사진 구분·내용·사진 더 넣기), 누가·언제 표시, 고객 화면에는 버튼·숨긴 사진 없음 · 46번: 공정 완료 체크 줄마다 [사진] — 올리면 '사진 모아 보기'에 바로 · v10(확정 마감재·도면)은 배포 안 된 보관 판이라 여기에 없음 · 이전: -->
 <!-- 현장소통 화면 2026-11-27 v9 (서버 Code.gs v9과 짝, v7·v8 서버와도 동작 — 새 버튼만 '서버 v9 필요' 안내) · 공정 [완료](완료 날짜·되돌리기) · 결제 [입금 완료](날짜·되돌리기) · 공정표 엑셀(xlsx·csv)·표 붙여넣기 · 기존 현장 '공정표 추가/수정' · 고객 화면 진행률(완료 공정/전체)·완료 날짜·결제 상태 · 고객 화면 가벼운 자동 새로 고침 · 이전: -->
 <!-- 현장소통 화면 2026-11-26 v7 (서버 Code.gs v7과 짝, v6 서버와도 동작) · 사진 여러 장 한 번에(촬영 순) · 직원 원본 저장(uploadOrig) · 대표만 사진 지우기(숨김, 원본 남음) · 고객 화면 직원 정보 뺌 · 서버 주소 칸은 서버 없을 때 관리 화면에만 · 이전: -->
@@ -269,7 +270,7 @@ function autoRead(b64) {
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     const o = JSON.parse(new TextDecoder().decode(u)); if (!o || typeof o !== "object") return null;
     const m = ["auto", "new", "sch"].includes(o.m) ? o.m : ""; if (!m) return null;
-    const r = { m, proj: /^P-\d{4}-\d{3}$/.test(String(o.proj || "")) ? String(o.proj) : "", name: fStr(o.name, 60), cust: fStr(o.cust, 30), pin: /^\d{4}$/.test(String(o.pin || "")) ? String(o.pin) : "", manager: fStr(o.mgr, 30), start: fDay(o.start), end: fDay(o.end),
+    const r = { m, proj: /^P-\d{4}-\d{3}$/.test(String(o.proj || "")) ? String(o.proj) : "", name: fStr(o.name, 60), cust: fStr(o.cust, 30), pin: /^\d{4}$/.test(String(o.pin || "")) ? String(o.pin) : "", manager: fStr(o.mgr, 30), folder: /^[A-Za-z0-9_-]{10,80}$/.test(String(o.fd || "")) ? String(o.fd) : "", start: fDay(o.start), end: fDay(o.end),
       sch: (Array.isArray(o.sch) ? o.sch : []).slice(0, 30).map(x => ({ n: fStr(x && x.n, 40), a: fDay(x && x.a), b: fDay(x && x.b) })).filter(x => x.n && x.a).map(x => Object.assign(x, { b: x.b && x.b >= x.a ? x.b : x.a })) };
     if (m === "auto" && !r.proj) return null;
     return r;
@@ -378,7 +379,7 @@ const Local = (() => {
     pinAdmin: () => { throw new Error("미리보기에서는 직원 번호를 정할 수 없어요 — 서버(Code.gs v5) 연결 뒤에 돼요"); },
     ticket: d => { if (!TICKET_RE.test(String(d.k || ""))) throw new Error("입장권 모양이 맞지 않아요"); const t = uid("T"); try { sessionStorage.setItem("field_preview_tk", t); } catch (e) {} return { token: t }; }, // 미리보기: 모양만 확인
     sites: d => { admin(d); const b = load(); return { sites: b.sites.filter(s => !s.hidden).map(s => Object.assign(pub(s), { pinOn: !!s.pin, proj: s.proj || "", cust: s.cust || "", pin: s.pin || "", createdAt: s.createdAt, postCount: b.posts.filter(p => p.code === s.code && !p.hidden).length, newCount: b.posts.filter(p => p.code === s.code && p.by === "c" && p.createdAt > (s.adminSeenAt || "")).length + b.comments.filter(c => c.code === s.code && c.by === "c" && c.createdAt > (s.adminSeenAt || "")).length })) }; },
-    adminSite: d => { admin(d); const s = site(d.s); const r = Object.assign({ site: Object.assign(pub(s), { pin: s.pin || "", proj: s.proj || "", cust: s.cust || "" }), pinOn: !!s.pin, v: 11 }, bundle(s.code, true, s.adminSeenAt, !/^T:/.test(String(d.pw)))); s.adminSeenAt = nowStr(); save(); return r; },
+    adminSite: d => { admin(d); const s = site(d.s); const r = Object.assign({ site: Object.assign(pub(s), { pin: s.pin || "", proj: s.proj || "", cust: s.cust || "" }), pinOn: !!s.pin, v: 12 }, bundle(s.code, true, s.adminSeenAt, !/^T:/.test(String(d.pw)))); s.adminSeenAt = nowStr(); save(); return r; },
     addSite: d => { admin(d); if (!d.name) throw new Error("현장 이름을 적어 주세요"); const code = code24(); load().sites.push({ code, name: d.name, manager: d.manager || "", phone: d.phone || "", address: d.address || "", start: d.start || "", end: d.end || "", stages: d.stages || [], status: "진행", createdAt: nowStr(), adminSeenAt: nowStr(), payments: d.payments || [], pin: d.pin || "", proj: d.proj || "", cust: d.cust || "" }); save(); return { code }; },
     projSite: d => { admin(d); const b = load(); let s = d.s ? site(d.s) : b.sites.find(x => !x.hidden && x.proj && x.proj === d.proj); let created = false, n = 0; // 미리보기: 서버(projSite)와 같은 규칙
       if (!s) { if (!d.proj) throw new Error("프로젝트 번호가 없어요"); const st = (d.stages || []).filter(x => x.a).map(x => ({ n: x.n, s: 0, a: x.a, b: x.b || x.a })); s = { code: code24(), name: d.name || "홈퍼니싱 현장" /* 현장명은 고객 화면에 나감 — 고객 이름·프로젝트 번호 안 씀 */, manager: d.manager || "", phone: "", address: "", start: d.start || "", end: d.end || "", stages: st.length ? st : DEF_STAGES.map(n => ({ n, s: 0 })), status: "진행", createdAt: nowStr(), adminSeenAt: nowStr(), payments: [], pin: /^\d{4}$/.test(String(d.pin || "").trim()) ? String(d.pin).trim() : "", proj: d.proj, cust: d.cust || "" }; b.sites.push(s); created = true; n = st.length; }
@@ -558,7 +559,7 @@ const ORIG_MAX = 25 * 1024 * 1024;
 function readUrl(file) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error("원본을 읽지 못했어요")); r.readAsDataURL(file); }); }
 /* 화면용 사진(upload) → 직원이면 원본(uploadOrig, 현장 원본 폴더). 이미 올린 장은 다시 안 올림(다시 눌러도 겹치지 않게) */
 async function uploadAll(list, st, admin) {
-  const ids = []; let miss = 0;
+  const ids = []; let miss = 0, away = 0, why = "";
   for (let i = 0; i < list.length; i++) {
     const x = list[i];
     if (!x.id) {
@@ -571,14 +572,16 @@ async function uploadAll(list, st, admin) {
       if (x.file.size > ORIG_MAX) { miss++; continue; }
       st.textContent = "원본 올리는 중 " + (i + 1) + " / " + list.length;
       for (let k = 0; k < 2 && !x.orig; k++) {
-        try { await call("uploadOrig", { s: CODE, pw: PW, id: x.id, data: await readUrl(x.file), name: x.file.name || "" }); x.orig = true; }
+        try { const o = await call("uploadOrig", { s: CODE, pw: PW, id: x.id, data: await readUrl(x.file), name: x.file.name || "" }); x.orig = true; if (o && o.site === false && o.why) { away++; why = o.why; } }
         catch (e) { if (/알 수 없는 요청/.test(e.message)) { ORIG_OFF = true; break; } if (/형식 오류|너무 커요|찾을 수 없어요/.test(e.message)) break; }
       }
       if (!x.orig && !ORIG_OFF) miss++;
     }
   }
-  return { ids, miss };
+  return { ids, miss, away, why }; // away = 원본이 현장 폴더 대신 사진 폴더로 간 장수 (사진은 안전하게 보관됨)
 }
+
+const awayTx = up => up.away ? " · 원본 " + up.away + "장은 현장 폴더 대신 사진 폴더에 보관했어요 (" + up.why + ")" : "";
 
 /* ============ 화면: 현장 (고객 · 관리 공통) ============ */
 async function openSite() {
@@ -616,6 +619,7 @@ function renderSite() {
   let h = '<div class="brandbar"><b>HOME FURNISHING</b><span>ártico studio · 현장 소통</span></div>';
   h += '<section class="card"><div class="kicker">현장 소통</div><h1>' + esc(s.name) + '</h1>';
   h += '<div class="meta">' + [s.address && esc(s.address), (s.start || s.end) && ("공사 기간 " + fmtDate(s.start) + " ~ " + fmtDate(s.end))].filter(Boolean).join(" · ") + '</div>';
+  if (ADMIN && typeof D.dirOn === "boolean") h += '<div class="meta" id="dirLn">' + (D.dirOn ? "직원이 올린 사진 원본은 드라이브의 이 현장 폴더(사진)에 모여요" : "사진 원본이 아직 현장 폴더로 안 가요 · 인트라넷 프로젝트의 ‘폴더 링크’에 현장 폴더를 넣고 인트라넷에서 이 화면을 한 번 열면 연결돼요") + '</div>'; // 직원·대표 화면에만
   h += '<div class="prog"><div class="top"><span class="lbl">공정 진행률 · 완료 <b id="dn">' + doneN(s.stages) + '</b> / ' + s.stages.length + ' 공정</span><span class="pct">' + p + '%</span></div><div class="bar"><i style="width:' + p + '%"></i></div>';
   h += '<ul class="stages" id="stg">' + s.stages.map((x, i) => ADMIN
     ? '<li class="stg s' + x.s + '">' + esc(x.n) + ' · ' + ST_TXT[x.s] + (x.s === 2 && x.d ? ' <span class="d">' + md(x.d) + '</span>' : '') + '</li>' // v9 검토 반영: 보기만 (바꾸기는 아래 [완료]·[되돌리기]로만)
@@ -786,7 +790,7 @@ function writeBox(box) {
       if (ADMIN) await call("adminPost", { s: CODE, pw: PW, date: $("#wDate").value, stage: $("#wStage").value, kind: $("#wKindA").value, author, text, important: $("#wImp").checked, photos });
       else await call("post", { s: CODE, text, photos, author, kind: ($(".chip.on", box) || {}).textContent });
       pk.clear();
-      toast(up.miss ? "올렸어요 · 원본 " + up.miss + "장은 못 올렸어요 (화면용 사진은 올라감)" : ADMIN && photos.length && ORIG_OFF && API ? "올렸어요 · 서버가 v7 전이라 원본은 아직 따로 저장 안 돼요" : "올렸어요", up.miss || ORIG_OFF ? 4500 : 2200);
+      toast(up.miss ? "올렸어요 · 원본 " + up.miss + "장은 못 올렸어요 (화면용 사진은 올라감)" + awayTx(up) : up.away ? "올렸어요" + awayTx(up) : ADMIN && photos.length && ORIG_OFF && API ? "올렸어요 · 서버가 v7 전이라 원본은 아직 따로 저장 안 돼요" : "올렸어요", up.miss || up.away || ORIG_OFF ? 4500 : 2200);
       await refresh();
     } catch (e) { if (!ADMIN && /^PIN:/.test(e.message)) return openSite(); st.className = "status err"; st.textContent = e.message + " — 다시 눌러 주세요"; btn.disabled = false; }
   };
@@ -910,7 +914,7 @@ function stagePhoto(i) {
       st.textContent = "저장 중…";
       await call("adminPost", { s: CODE, pw: PW, date: $("#spD", m).value, stage: x.n, kind, author: D.site.manager || "홈퍼니싱", text: $("#spT", m).value.trim() || x.n + (x.s === 2 ? " 완료 사진" : " 사진"), photos: up.ids, from: "stage" });
       GTAB = kind; m.remove();
-      toast(x.n + " 사진 " + up.ids.length + "장 올렸어요" + (up.miss ? " · 원본 " + up.miss + "장은 못 올렸어요" : ""), up.miss ? 4500 : 2500);
+      toast(x.n + " 사진 " + up.ids.length + "장 올렸어요" + (up.miss ? " · 원본 " + up.miss + "장은 못 올렸어요" : "") + awayTx(up), up.miss || up.away ? 4500 : 2500);
       await refresh();
     } catch (e) { st.className = "status err"; st.textContent = e.message + " — 다시 눌러 주세요"; b.disabled = false; }
   };
@@ -937,10 +941,10 @@ function editPostForm(p) {
     if (Object.keys(d).length === 3 && !pk.files.length) { m.remove(); return; }
     b.disabled = true; stEl.className = "status";
     try {
-      let miss = 0;
-      if (pk.files.length) { const up = await uploadAll(pk.files, stEl, true); d.addPhotos = up.ids; miss = up.miss; }
+      let miss = 0, away = "";
+      if (pk.files.length) { const up = await uploadAll(pk.files, stEl, true); d.addPhotos = up.ids; miss = up.miss; away = awayTx(up); }
       stEl.textContent = "저장 중…";
-      await call("editPost", d); m.remove(); toast(miss ? "고쳤어요 · 원본 " + miss + "장은 못 올렸어요" : "고쳤어요", miss ? 4500 : 2200); refresh();
+      await call("editPost", d); m.remove(); toast(miss ? "고쳤어요 · 원본 " + miss + "장은 못 올렸어요" + away : "고쳤어요" + away, miss || away ? 4500 : 2200); refresh();
     } catch (e) { stEl.className = "status err"; stEl.textContent = e.message + " — 다시 눌러 주세요"; b.disabled = false; }
   };
 }
@@ -1149,9 +1153,9 @@ function siteForm(s, pre) {
     $("#fGo", m).disabled = true;
     try {
       if (isNew) {
-        const r = await call("addSite", Object.assign({ pw: PW, proj: s.proj || "" }, f)); m.remove();
+        const r = await call("addSite", Object.assign({ pw: PW, proj: s.proj || "" }, s.folder ? { folder: s.folder } : {}, f)); m.remove();
         let on = false; try { const c = await call("adminSite", { s: r.code, pw: PW }); on = !!c.pinOn; } catch (x) {} // 서버가 실제로 번호를 저장했는지 (옛 서버면 false)
-        shareModal(Object.assign({ code: r.code }, f, { pin: "", pinOn: on }), true); listView();
+        shareModal(Object.assign({ code: r.code }, f, { pin: "", pinOn: on }), true); listView(); if (r.dir === "bad") toast(dirBad(r), 5000);
       }
       else { await call("updateSite", { s: CODE, pw: PW, fields: f, rev: s.rev || "" }); m.remove(); toast("저장했어요"); refresh(); } // v9: rev = 불러온 때 값 (그 사이 다른 기기가 바꾸면 서버가 거절)
     } catch (e) {
@@ -1331,13 +1335,21 @@ async function ticketIn() {
   if (msg && !PW) return loginView(msg + " · 비밀번호로 들어가 주세요");
   route();
 }
+/* v12: 폴더 링크가 현장 폴더가 아니면 까닭만 알림 (현장은 그대로 열림) · 이미 연결된 폴더와 다르면 직원이 확인할 때만 바꿈 */
+const dirBad = r => "사진 원본 폴더는 연결하지 못했어요 · " + (r.dirWhy || "폴더 링크를 확인해 주세요");
+function dirAsk(A) {
+  const m = modal('<h2>사진 원본 폴더가 바뀌었어요</h2><div class="meta">인트라넷의 ‘폴더 링크’가 지금 연결된 현장 폴더와 달라요. 앞으로 올리는 사진 원본을 새 폴더로 보낼까요? 이미 올린 사진은 옮기지 않고 그대로 둬요.</div><div class="status err" id="dcE"></div><div class="row" style="margin-top:10px"><button class="btn" data-close>지금 폴더 그대로</button><button class="btn pri" id="dcGo">새 폴더로 바꾸기</button></div>', true);
+  $("#dcGo", m).onclick = async () => { const b = $("#dcGo", m); b.disabled = true;
+    try { const r = await call("projSite", { pw: PW, s: CODE, proj: A.proj, stages: [], folder: A.folder, folderChange: true }); if (r.dir !== "set" && r.dir !== "same") throw new Error(dirBad(r)); m.remove(); toast("사진 원본 폴더를 바꿨어요"); }
+    catch (e) { $("#dcE", m).textContent = e.message; b.disabled = false; } };
+}
 /* v2: 인트라넷 ‘고객 공유 페이지 열기’ — 프로젝트 번호로 현장 찾기 · 없으면 자동으로 만들기 · 공정표 날짜 맞추기 → 그 현장 관리 화면 */
 async function autoOpen() {
   const A = AUTO; AUTO = null;
   $("#app").innerHTML = '<div class="loading">' + (A.m === "auto" && !CODE ? "인트라넷 프로젝트 " + esc(A.proj) + " 현장 찾는 중…" : "공정 날짜 맞추는 중…") + '</div>';
   let r;
   try {
-    r = await call("projSite", { pw: PW, s: CODE || "", proj: A.proj, name: A.name, cust: A.cust, pin: A.pin, manager: A.manager, start: A.start, end: A.end, stages: A.sch });
+    r = await call("projSite", Object.assign({ pw: PW, s: CODE || "", proj: A.proj, name: A.name, cust: A.cust, pin: A.pin, manager: A.manager, start: A.start, end: A.end, stages: A.sch }, A.folder ? { folder: A.folder } : {}));
   } catch (e) {
     if (TK && /입장권|비밀번호/.test(e.message)) { tkDrop(); AUTO = A; if (PW) return route(); $("#bar").innerHTML = ""; loginView(TK_END); return; }
     if (/비밀번호|잠겼/.test(e.message)) { AUTO = A; logout(); return; }
@@ -1349,7 +1361,8 @@ async function autoOpen() {
   await openSite();
   if (!D) return;
   if (r.created) shareModal(Object.assign({}, D.site, { pinOn: !!r.pinOn }), true);
-  else toast(r.sched ? "인트라넷 공정표 날짜로 공정 " + r.sched + "단계를 맞췄어요" : (A.m === "auto" ? "이미 만든 현장을 열었어요" : "공정 날짜가 이미 같아요"), 3000);
+  else toast(r.sched ? "인트라넷 공정표 날짜로 공정 " + r.sched + "단계를 맞췄어요" : (A.m === "auto" ? "이미 만든 현장을 열었어요" : A.sch.length ? "공정 날짜가 이미 같아요" : "현장을 열었어요") + (r.dir === "set" ? " · 사진 원본 폴더도 연결했어요" : ""), 3000);
+  if (r.dir === "diff") dirAsk(A); else if (r.dir === "bad") toast(dirBad(r), 5500);
 }
 function route() {
   if (ADMIN) {
@@ -1359,7 +1372,7 @@ function route() {
     if (CODE) return openSite();
     listView().then(ok => { // 인트라넷 '고객 공유 페이지 만들기'(계약 전)에서 # 뒤로 넘어온 값으로 '현장 추가' 창 채우기
       const A = AUTO; if (!ok || !A || A.m !== "new") return; AUTO = null;
-      const pre = {}; ["name", "manager", "start", "end", "proj", "cust", "pin"].forEach(k => { if (A[k]) pre[k] = A[k]; });
+      const pre = {}; ["name", "manager", "start", "end", "proj", "cust", "pin"].forEach(k => { if (A[k]) pre[k] = A[k]; }); if (A.folder) pre.folder = A.folder;
       if (A.sch.length) pre.stages = A.sch.map(x => ({ n: x.n, s: 0, a: x.a, b: x.b }));
       siteForm(null, pre);
     });
