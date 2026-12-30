@@ -97,7 +97,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,v,x)=>{R.
   if(on('8')){const d=await Wd.D(),u=USERS[who].id,ks=Object.keys(d).filter(k=>k.startsWith('acct/'+u+'/'));const mine=d['acct/'+u+'/me/hr']||{};
    ok(`8 ${NAME[who]} 사본: 본인 급여 사본 있음(계좌는 끝 4자리만)`,String(mine.monthly)===PAY[who].replace(/,/g,'')&&/^\*{4}\d{4}$/.test(mine.account||''),JSON.stringify(Object.keys(mine)));
    if(who!=='cja')ok(`8 ${NAME[who]} 사본: 남의 급여(pay·hrall) 사본 없음`,!ks.some(k=>/\/(pay|hrall)\//.test(k))&&!Object.values(PAY).filter((_,i)=>Object.keys(PAY)[i]!==who).some(x=>JSON.stringify(ks.map(k=>d[k])).includes(x.replace(/,/g,''))),ks.join(' '))}
-  if(on('7')){const d=await Wd.D(),c=d['acct/'+USERS[who].id+'/drvsite/c0'];ok(`7 ${NAME[who]} 사본(acct/…/drvsite): 현장 폴더 3건만 (없던 사본은 만들어짐)`,!!c&&c.items.length===3&&c.items.every(x=>/시험 현장/.test(x.proj)),c?c.items.map(x=>x.proj).join('|'):'없음')}
+  if(on('7')){const d=await Wd.D(),c=d['cgrant/drvsite/d/c0'];ok(`7 ${NAME[who]} 공용 목록(cgrant/drvsite/d · v0.99-78): 현장 폴더 3건만 (직원별 사본은 새로 만들지 않음)`,!!c&&c.items.length===3&&c.items.every(x=>/시험 현장/.test(x.proj))&&(who!=='bom'||!d['acct/u_bom/drvsite/c0']),c?c.items.map(x=>x.proj).join('|'):'없음')}
   if(on('10')){const st=await P.evaluate(()=>window.__hfT.subs?window.__hfT.subs():null);console.log('  구독',NAME[who],JSON.stringify(st))}
   await P.close()}
  // ───────── 미리 보기 ─────────
