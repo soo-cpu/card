@@ -131,7 +131,7 @@ const errs=[],dialogs=[];
    await pg.evaluate(()=>{location.hash='#home'});await wait(600);v.home=await pg.evaluate(()=>document.getElementById('view').innerText.replace(/\d{1,2}:\d{2}/g,'').slice(0,3000));await c.close();return v};
   for(const who of ['jjh','bom','cja']){const a=await view(who,true),n=await view(who,false);const nm=USERS[who].name;
    ok(nm+": 메뉴가 고치기 전과 같음 ("+n.nav.length+"개)",JSON.stringify(a.nav)===JSON.stringify(n.nav),[a.nav,n.nav]);ok(nm+": 성과금 메뉴 없음"+(who==='cja'?"":" · 재무·캐시플로우 메뉴 없음"),!n.nav.includes('#bonus')&&(who==='cja'||!n.nav.some(h=>/#cflow|#fdash|#fstate|#fcost|#recv|#pnl/.test(h))),n.nav);
-   ok(nm+": 보이는 결재가 고치기 전과 같음 ("+n.rows.length+"건)",JSON.stringify(a.rows)===JSON.stringify(n.rows),[a.rows.length,n.rows.length]);ok(nm+": 고르기 칸 개수 표시가 고치기 전과 같음 (v0.99-75 에 더해진 '회수' 칸 빼고)",JSON.stringify(a.chips)===JSON.stringify(n.chips.filter(x=>!/^회수 \d+$/.test(x))),[a.chips,n.chips]);
+   ok(nm+": 보이는 결재가 고치기 전과 같음 ("+n.rows.length+"건)",JSON.stringify(a.rows)===JSON.stringify(n.rows),[a.rows.length,n.rows.length]);ok(nm+": 고르기 칸 개수 표시가 고치기 전과 같음",JSON.stringify(a.chips)===JSON.stringify(n.chips),[a.chips,n.chips]);
    ok(nm+": 급여 서류(s1)는 "+(who==='cja'?"기안자라 보임":"안 보임")+" · 홈 화면 글 같음",(who==='cja')===n.rows.includes('s1')&&a.home===n.home,[n.rows.includes('s1')])}
   const act=async(who,id,what,old)=>{const c=await newCtx();const pg=await open(c,who,{old});await pg.waitForFunction(()=>window.__hfT.S().approvals.length>0,null,{timeout:60000});await wait(800);await openDoc(pg,id);
    const has=await pg.evaluate(w=>{const b=document.querySelector('[data-decide="'+w+'"]');if(!b)return false;const n=document.getElementById('decNote');if(n)n.value='시험 의견';b.click();return true},what);
