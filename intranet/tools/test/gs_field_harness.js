@@ -40,5 +40,5 @@ module.exports=function makeServer(opt){opt=opt||{};
   const post=o=>JSON.parse(ctx.doPost({postData:{contents:typeof o==='string'?o:JSON.stringify(o)}}).text);
   const rowsOf=n=>(st.sheets[n]?st.sheets[n].rows.slice(1):[]);
   return {post,st,ctx,rowsOf,advance:ms=>{st.now+=ms},setProp:(k,v)=>{if(v===undefined)delete st.props[k];else st.props[k]=v},
-    setPw:pw=>{post({a:'login',pw:'x-init'});const sh=st.sheets['설정'];const r=sh.rows.find(x=>x&&x[0]==='관리 비밀번호');r[1]=pw;delete st.cache.pwfail},
+    setPw:pw=>{st.props.ADMIN_PW=pw; /* v7(드라이브본)~: 관리 비밀번호는 스크립트 속성 ADMIN_PW 에서만 읽음 (옛 Code.gs 는 '설정' 탭 줄) */try{post({a:'login',pw:'x-init'})}catch(e){}const sh=st.sheets['설정'];const r=sh&&sh.rows.find(x=>x&&x[0]==='관리 비밀번호');if(r)r[1]=pw;delete st.cache.pwfail},
     ticket:(key,o)=>{o=o||{};const b=x=>Buffer.from(x).toString('base64url');const msg=(o.ts||Date.now())+'.'+(o.who64||b(o.who||'정진혁'))+'.'+(o.nonce||crypto.randomBytes(16).toString('base64url'));return msg+'.'+crypto.createHmac('sha256',key).update(msg).digest('base64url')}}};
