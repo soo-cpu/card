@@ -121,6 +121,21 @@ function part1() {
   ok('1-33 새 권한 없음: appsscript.json OAuth 범위 4개 그대로', scopes === 'drive,script.external_request,script.send_mail,spreadsheets', scopes);
   ok('1-34 소스: 지우는 동작 없음(setTrashed·deleteRow·removeFile·clearContent·deleteSheet) · doGet v:11', !/setTrashed|deleteRows?\(|removeFile|clearContents?\(|deleteSheet|\.clear\(/.test(SRC) && /v: 11 \}/.test(SRC) && JSON.parse(S.sv.ctx.doGet({ parameter: {} }).text).v === 11);
   ok('1-35 시험 뒤 사진 탭: 줄 수 = 올린 수 그대로(지워진 줄 없음)', rows('사진').length === 8 && rows('사진').every(x => x[0] && x[4]), rows('사진').length);
+  // --- 검토 반려 고침 (2026-12-30): 고치기는 잠금 안에서 읽고 씀 · 날짜가 틀리면 아무것도 안 씀 ---
+  { const C = S.sv.ctx, st = S.sv.st, seen = [], r0 = C.rows_, k0 = C.keepOld_, c0 = C.setCell_;
+    const nb = up(S, code, bom);
+    C.rows_ = k => { if (k === 'posts') seen.push('읽기' + st.locks); return r0(k); };
+    C.keepOld_ = (...a) => { seen.push('옛값' + st.locks); return k0(...a); };
+    C.setCell_ = (...a) => { if (a[0] === 'posts') seen.push('쓰기' + st.locks); return c0(...a); };
+    const e1 = P({ a: 'editPost', s: code, pw: bom, id: post.id, text: '잠금 시험', addPhotos: [nb] });
+    ok('1-L1 글 고치기: 읽기·옛 값·쓰기가 모두 잠금 1 안에서, 끝나면 풀림', e1.ok && e1.added === 1 && ['읽기1', '옛값1', '쓰기1'].every(x => seen.includes(x)) && seen.every(x => /1$/.test(x)) && st.locks === 0, seen);
+    const snap = JSON.stringify([rows('글'), rows('옛 값')]);
+    const e2 = P({ a: 'editPost', s: code, pw: bom, id: post.id, text: '들어가면 안 됨', kind: '시공 후', date: '12월 5일' });
+    ok('1-L2 날짜가 틀리면 거절하고 글·옛 값 그대로 (반쯤 저장 없음)', !e2.ok && /날짜/.test(e2.error) && JSON.stringify([rows('글'), rows('옛 값')]) === snap && st.locks === 0, e2);
+    const e3 = P({ a: 'editPost', s: code, pw: bom, id: '없는글', text: 'x' });
+    ok('1-L3 오류가 나도 잠금이 풀림', !e3.ok && st.locks === 0, e3);
+    C.rows_ = r0; C.keepOld_ = k0; C.setCell_ = c0; }
+  ok('1-L4 화면: 지운 사람 이름은 글자로만 (esc)', FIELD.includes('"지운 사람 " + esc(k)') && !FIELD.includes('"지운 사람 " + k'));
 }
 
 async function part2(chromium) {

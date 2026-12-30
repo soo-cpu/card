@@ -1173,7 +1173,11 @@ var ACTIONS = {
   },
   editPost: function (req) {
     var who = admin_(req);
-    var r = site_(req.s);
+    var r = site_(req.s), d = req.date != null ? day_(req.date) : '';
+    if (req.date != null && !d) throw new Error('날짜를 확인해 주세요 (예: 2026-11-28)');   // 아무것도 쓰기 전에 확인
+    // v11: 읽고 고치는 동안 잠금 — 두 사람이 동시에 사진을 더 넣어도 빠지지 않고, '옛 값' 줄이 서로 덮이지 않게
+    var lock = LockService.getScriptLock(), added = 0; lock.waitLock(20000);
+    try {
     var p = rows_('posts').filter(function (x) { return x[0] === req.id && x[1] === r[0]; })[0];
     if (!p) throw new Error('글을 찾을 수 없어요');
     if (req.important != null) setCell_('posts', p._row, 8, req.important ? 'Y' : '');
@@ -1183,8 +1187,7 @@ var ACTIONS = {
     if (req.text != null) { log_('글 수정 전 내용', r[0], who, p[7]); fix(7, '내용', clean_(req.text, 4000)); }
     if (req.kind != null) fix(6, '종류', clean_(req.kind, 10));
     if (req.stage != null) fix(5, '공정', clean_(req.stage, 40));
-    if (req.date != null) { var d = day_(req.date); if (!d) throw new Error('날짜를 확인해 주세요 (예: 2026-11-28)'); fix(2, '날짜', d); }
-    var added = 0;
+    if (req.date != null) fix(2, '날짜', d);
     if (Array.isArray(req.addPhotos) && req.addPhotos.length) {   // 사진 더 넣기: 그 현장 '사진' 탭에 있는 것만, 이미 있는 것은 건너뜀, 글 하나 100장까지
       var mine = {}; rows_('photos').forEach(function (x) { if (x[1] === r[0]) mine[x[0]] = 1; });
       var cur = []; try { cur = JSON.parse(p[9] || '[]'); } catch (x) {} if (!Array.isArray(cur)) cur = [];
@@ -1193,6 +1196,7 @@ var ACTIONS = {
       if (added) { fix(9, '사진ID(JSON)', JSON.stringify(next)); log_('글에 사진 더 넣음', r[0], who, p[0] + ' · ' + added + '장'); }
     }
     setCell_('posts', p._row, 12, now_());
+    } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
     return { added: added };
   },
   editComment: function (req) {

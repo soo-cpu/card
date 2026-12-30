@@ -878,7 +878,7 @@ async function photoBack(p) {
   try { await loadAllPhotos(ids); } catch (e) {}
   const sel = new Set(ids), grp = {};
   ids.forEach(id => { const x = info[id] || {}, k = (x.by || "대표") + (x.at ? " · " + fmtDate(String(x.at).slice(5, 16)) : ""); grp[k] = (grp[k] || 0) + 1; });
-  const m = modal('<h2>지운 사진 되살리기</h2><div class="hinfo">' + Object.keys(grp).map(k => "지운 사람 " + k + " (" + grp[k] + "장)").join("<br>") + '</div><div class="meta">되살릴 사진만 남기고, 뺄 사진은 눌러서 빼세요. 되살리면 고객 화면에도 다시 보여요.</div>'
+  const m = modal('<h2>지운 사진 되살리기</h2><div class="hinfo">' + Object.keys(grp).map(k => "지운 사람 " + esc(k) + " (" + grp[k] + "장)").join("<br>") + '</div><div class="meta">되살릴 사진만 남기고, 뺄 사진은 눌러서 빼세요. 되살리면 고객 화면에도 다시 보여요.</div>'
     + '<div class="thumbs" id="pbG">' + ids.map(id => '<div data-pick="' + esc(id) + '" style="cursor:pointer;outline:3px solid var(--ok)">' + (PHOTO[id] ? '<img src="' + PHOTO[id] + '" alt="">' : '') + '</div>').join("") + '</div>'
     + '<div class="status err" id="pbSt"></div><div class="row"><button class="btn" data-close>취소</button><button class="btn pri" id="pbGo">' + ids.length + '장 되살리기</button></div>');
   $("#pbG", m).onclick = e => {
