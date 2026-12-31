@@ -390,5 +390,5 @@ const URL1="https://drive.google.com/drive/folders/FOLD_main_0001?usp=sharing";
  // ===== 코드 점검 =====
  {const i0=HTML.indexOf('// ===== v0.99-72 (직원 요청 43번'),i1=HTML.indexOf('// ===== (v0.99-72 자료 불러오기 끝) ====='),blk=HTML.slice(i0,i1);
   ok('새 코드: alert/confirm/prompt/window.open/iframe 0 · 지우기(.delete) 0 · 새 저장 칸(collection) 0 · 드라이브는 읽기 도구 3개만',i0>0&&i1>i0&&blk.length>8000&&!/\b(alert|confirm|prompt)\s*\(|window\.open|<iframe|\.delete\(|collection\(|create_file|update_file|trash_file|share_file|copy_file/.test(blk)&&[...blk.matchAll(/pdCall\("([a-z_]+)"/g)].map(m=>m[1]).sort().filter((x,i,a)=>a.indexOf(x)===i).join(',')==='download_file_content,get_file_metadata,search_files',blk.length+'자');
-  ok('버전 표기 v0.99-76',/const APP_VER="v0\.99-76 \(/.test(HTML))}
+  ok('버전 표기 v0.99-76 이상',/const APP_VER="v0\.99-(7[6-9]|[89]\d) \(/.test(HTML))}
  await b.close();const bad=R.filter(v=>!v).length;console.log('\n결과: 통과 '+(R.length-bad)+' / 실패 '+bad);process.exit(bad?1:0)})();
