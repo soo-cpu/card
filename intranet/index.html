@@ -3407,15 +3407,11 @@ function apBack(a){const o=a&&a.okv,w=o&&o.h;if(!w||!Array.isArray(w.history)||(
   /* 되살려야 할 결재 뒤에 옛 화면이 또 결재한 것: 두 이력을 시각순으로 합치고 상태는 저장된 그대로 */if(apDecided(a)){const k=h=>[h.at,h.name,h.result].join("|"),S0=new Set(H.map(k));return Object.assign({},a,{history:H.concat((a.history||[]).filter(h=>h&&!S0.has(k(h)))).sort((x,y)=>String(x.at||"").localeCompare(String(y.at||"")))})}
   const b=Object.assign({},a,{status:w.status,step:w.step,history:H,approver:w.approver},w.aline?{aline:w.aline}:{});
   /* 그 반려를 보고 제대로 다시 올린 것이 있으면(더 옛날 창의 저장이 나중에 도착해 가린 것) 그 다시 올림까지 되돌림 */const E=Object.values(a.edits||{}).filter(e=>e&&Array.isArray(e.ch)),e=w.status==="반려"?E.filter(e=>e.re&&e.rn===apRejN(H)).sort((x,y)=>String(y.at).localeCompare(String(x.at)))[0]:null;
-  if(e){Object.assign(b,{status:"결재 대기",step:0,history:H.concat([{at:e.at,by:e.by,name:e.name||"",result:"다시 올림",note:""}])});if(Array.isArray(a.aline))b.aline=a.aline;
-    E.filter(x=>x.at>=e.at&&(!x.re||x.rn===e.rn)).sort((x,y)=>String(x.at).localeCompare(String(y.at))).forEach(x=>{x.ch.forEach(c=>{if(!c.cut&&!AP_EDX.includes(c.k)&&"n" in c)b[c.k]=c.n});b.updatedAt=x.at;b.updatedBy=x.by})}
+  if(e){/* 내용은 그 반려 때 결재한 값을 깔고(apFix) 그 뒤 고친 칸만 차례로 얹음 → 더 옛날 창이 쓴 값은 섞이지 않음. 길어서 이력에 줄여 적은 칸만 저장된 값 그대로 */
+    const c=Object.assign({},apFix(b),{status:"결재 대기",step:0,history:H.concat([{at:e.at,by:e.by,name:e.name||"",result:"다시 올림",note:""}])});if(Array.isArray(a.aline))c.aline=a.aline;
+    E.filter(x=>x.at>=e.at&&(!x.re||x.rn===e.rn)).sort((x,y)=>String(x.at).localeCompare(String(y.at))).forEach(x=>{x.ch.forEach(y=>{if(AP_EDX.includes(y.k)||!("n" in y))return;if(!y.cut&&!y.nc)c[y.k]=y.n;else if(a[y.k]!==undefined)c[y.k]=a[y.k]});c.updatedAt=x.at;c.updatedBy=x.by});return c}
   return b}
-// 결재가 도착한 것을 이 창이 알고 있는데(내가 눌렀거나, 내가 다시 올리는 사이 도착) 저장소에서 사라졌으면 다시 넣음 — okv.h 를 모르는 옛 화면(v0.99-79 이전)이 섞였을 때만 생김
-const APSAW=new Map(),apDecAt=a=>(apDecL(a)||{}).at||"",apLost=(a,w)=>!!a&&!!w&&!!apDecAt(w)&&!apDecided(a)&&!(a.history||[]).some(h=>h&&h.at===apDecAt(w));
-function apSawPut(id,a){const o=JSON.parse(JSON.stringify(a));["id","edits","authorDel"].forEach(k=>delete o[k]);APSAW.set(id,o)}
-function apSawChk(){if(!db||PV||mode!=="shared")return;for(const [id,w] of APSAW){const a=S.approvals.find(x=>x.id===id);if(!a)continue;if(apDecided(a)){if(!w||apDecAt(a)>=apDecAt(w))apSawPut(id,a);continue}
-    if(!apLost(a,w)||w.__heal)continue;w.__heal=1;/* 소식이 순서 없이 왔을 수 있어 잠깐 뒤 저장소에서 다시 확인하고 넣음 */
-    setTimeout(async()=>{try{const f=await apRead(id,10000);if(apLost(f,w)&&!apGone(f)){const o=Object.assign({},w);delete o.__heal;if(o.okv&&f.okv&&f.okv.v){/* 부분 저장은 안쪽 칸을 합치므로, 이 결재 때 비어 있던 칸은 비움으로 적음 */const v=Object.assign({},(o.okv||{}).v);Object.keys(f.okv.v).forEach(k=>{if(!(k in v))v[k]=null});o.okv=Object.assign({},o.okv,{v})}await db.doc("approvals/"+id).update(o)}}catch(e){errLog("결재 기록 되살리기",e,"approvals")}delete w.__heal},1500)}}
+const apDecAt=a=>(apDecL(a)||{}).at||"";
 const apBlank=x=>x===undefined||x===null||x===""||(Array.isArray(x)&&!x.length),apLong=x=>typeof x!=="number"&&typeof x!=="boolean"&&JSON.stringify(x).length>200;
 const apDecL=a=>apRound(a).filter(h=>h&&["승인","반려","건너뜀"].includes(h.result)).slice(-1)[0];
 const apOkvOf=a=>{const h=apDecL(a),o=a&&a.okv;return h&&o&&o.at===h.at&&Array.isArray(o.ed)?o:null};
@@ -3438,7 +3434,7 @@ function apFix(a){a=apBack(a);const L=apLates(a);if(!L.length||APLATE.has(a))ret
 const apCut=x=>!apLong(x===undefined?"":x)?x:typeof x==="string"?x.slice(0,200)+"…(줄임)":Array.isArray(x)?x.map(l=>l&&typeof l==="object"?(l.name&&(l.id||l.url)?String(l.name).slice(0,60):[l.item,l.vendor,l.amount,l.due].filter(y=>!apBlank(y)).join(" · ").slice(0,80)):String(l).slice(0,80)):"(줄임)";
 function apEdAdd(old,id,at,L,more){const E=Object.assign({},old,{[id]:Object.assign({at,by:me.id,name:myName(),ch:L},more||{})}),big=()=>new Blob([JSON.stringify(E)]).size>20000,cut=c=>apLong(c.o===undefined?"":c.o)||apLong(c.n===undefined?"":c.n)?Object.assign({},c,"o" in c?{o:apCut(c.o)}:{},{n:apCut(c.n),cut:1}):c;
   for(const k of Object.keys(E).filter(k=>k!==id&&E[k]&&Array.isArray(E[k].ch)).sort((x,y)=>String(E[x].at).localeCompare(String(E[y].at)))){if(!big())break;E[k]=Object.assign({},E[k],{ch:E[k].ch.map(cut)})}
-  if(big())E[id]=Object.assign({},E[id],{ch:L.map(c=>Object.assign({},c,{n:apCut(c.n)}))});/* 새 값은 문서에 그대로 있음 */return E}
+  if(big())E[id]=Object.assign({},E[id],{ch:L.map(c=>Object.assign({},c,{n:apCut(c.n)},apLong(c.n===undefined?"":c.n)?{nc:1}:{}))});/* 새 값은 문서에 그대로 있음 */return E}
 const apEdDiff=(to,from,ks)=>ks.filter(k=>!AP_EDX.includes(k)&&!(apBlank(to[k])&&apBlank(from[k]))&&JSON.stringify(to[k])!==JSON.stringify(from[k])).map(k=>Object.assign({k},to[k]===undefined?{}:{n:to[k]},from[k]===undefined?{}:{o:from[k]}));
 const apEdIds=a=>Object.keys((a&&a.edits)||{}).sort().join();
 const apEdName=k=>({title:"제목",amount:"금액",body:"내용",files:"첨부",lines:"지급 줄",hqlines:"지급 줄",vendor:"업체",kind:"서류 종류",pno:"프로젝트",ref:"현장",method:"지급 방법",due:"지급일",leave:"휴가 종류",from:"시작일",to:"종료일",days:"일수",acctNo:"계좌번호"})[k]||"그 밖";
@@ -3461,7 +3457,6 @@ function apSplit(){if(S.approvals.some(a=>a.edits))S.approvals=S.approvals.map(a
   // 내가 고쳐 저장한 뒤 결재가 그 내용을 못 본 채 끝난 서류: 쓴 내용을 임시본으로 되살리고 알려 줌
   for(const [id,m] of APED_ME){const a=S.approvals.find(x=>x.id===id);if(!a||!apDecided(a)||(m.dec&&apDecAt(a)===m.dec)/* 다시 올리기 전의 반려 그대로인 소식 */)continue;APED_ME.delete(id);const late=apLates(a).filter(e=>e.id===m.eid);if((a.edits||{})[m.eid]&&!late.length)continue;
     apEdBack(m.key,m.js);apEditLost(id,a,late)}
-  apSawChk();
   const v=document.getElementById("trashVeil");if(v&&me.admin)trashOpen(v.dataset.k||"")}
 // 대표 휴지통 목록: 휴지통 칸 + 작성자가 삭제한 결재
 function apTrashAll(src){const L=src||[];if(!me.admin)return L;return L.concat(APDEL.filter(a=>!L.some(x=>x.col==="approvals"&&x.id===a.id)).map(a=>{const h=a.authorDel||{};return {col:"approvals",id:a.id,at:h.at||a.updatedAt||"",by:h.by||a.createdBy||"",byName:h.name||staffNameOfUid(a.createdBy)||"",title:String(a.title||a.kind||"").slice(0,80),grp:"",__self:1}}))}
@@ -8506,7 +8501,7 @@ async function saveSheet(){
       if(stop){sh.busy=false;if(stop===AP_NOED_T)apEditLost(id,f,[]);else toast(stop+" · 저장하지 않았어요");apTake(id,f,sh);return}
       if(apRe){/* v0.99-81: 통째 저장(put) 대신 바뀐 칸·상태·이력만 부분 저장 → 그 사이의 결재 기록(okv)·삭제 표시·다른 고치기 이력은 남음 · rn = 어느 반려를 보고 올린 것인지 */
         const L=apReDiff(row,f),eid=newId("ed"),dec=apDecAt(f),rn=apRejN(f.history),ch={updatedAt:row.updatedAt,updatedBy:row.updatedBy,status:row.status,step:row.step,approver:row.approver,aline:row.aline,history:(f.history||[]).concat(row.history.slice(-1).map(h=>Object.assign({},h,{at:row.updatedAt})))};let js="";try{js=localStorage.getItem(dk)||""}catch(e){}
-        L.forEach(c=>{ch[c.k]=c.n});ch.edits=apEdAdd(f.edits,eid,ch.updatedAt,L,{re:1,rn});if(!APSAW.has(id))APSAW.set(id,null);
+        L.forEach(c=>{ch[c.k]=c.n});ch.edits=apEdAdd(f.edits,eid,ch.updatedAt,L,{re:1,rn});
         await db.doc("approvals/"+id).update(ch);
         let g=null;try{g=await apRead(id,10000)}catch(e){}
         if(g&&apGone(g)){sh.busy=false;toast(AP_GONE_T+" · 다시 올리지 않았어요");apTake(id,g,sh);return}
@@ -8571,8 +8566,8 @@ async function decide(result){
   const last=end>=l.length-1;
   const status=result==="반려"?"반려":(last?"승인":"결재 진행");if(result==="건너뜀"&&last)return;
   const row=Object.assign({},base,{status,step:(result==="승인"||result==="건너뜀")&&!last?end+1:end,history:hist,updatedAt:hist[hist.length-1].at,updatedBy:me.id});delete row.id;
-  /* v0.99-79: 이 결재가 본 값 (결재 뒤 늦게 도착한 고치기를 가려내고 되돌려 보는 기준) */row.okv=apOkv(base,row.updatedAt);if(col==="approvals"&&apRejN(base.history))row.okv.h=apPack(row);
-  try{await put(col,id,row)}catch(e){fail(e);return}if(col==="approvals"&&db&&!PV&&apRejN(base.history))apSawPut(id,row);
+  /* v0.99-79: 이 결재가 본 값 (결재 뒤 늦게 도착한 고치기를 가려내고 되돌려 보는 기준) */row.okv=apOkv(base,row.updatedAt);if(col==="approvals"&&apRejN(base.history)){row.okv.h=apPack(row);if(new Blob([JSON.stringify(row)]).size>255000)delete row.okv.h/* 한도에 닿는 서류는 결재 저장이 먼저 */}
+  try{await put(col,id,row)}catch(e){fail(e);return}
   {logAct(col,result==="반려"?"반려":result==="건너뜀"?"검토 건너뜀":(last?"최종 승인":"승인"),base.title);
     try{const dn=staffNameOfUid(base.createdBy)||"";const nx=result==="승인"&&!last?l[end+1]:"";const to=result==="반려"||last?[dn]:[nx==="신혜현"?"최윤수":nx];if(last&&result==="승인"&&/기안품의서/.test(base.kind||"")&&dn!=="채진아")to.push("채진아");if(result==="건너뜀")to.length=to[0]?1:0;const selfNm=me.admin?"최윤수":myName();for(let k=to.length-1;k>=0;k--)if(to[k]===selfNm)to.splice(k,1);
       if(db&&to[0])Promise.resolve(db.collection("notify").doc(newId("apn")).set({to,kind:result==="반려"?"결재 반려":last?"결재 최종 승인":"결재 차례",name:(base.kind||"")+" · "+(base.title||""),work:result==="반려"||last?"결재자 "+(l[end]||name)+(note?" · "+note:""):"기안 "+dn,apId:id,by:me.id,at:nowISO(),readBy:{}})).catch(()=>{})}catch(er){}toast(result==="반려"?"반려했어요":(multi?os.map(i=>l[i]).join("·")+" 칸을 한 번에 승인했어요"+(last?" · 최종 승인":""):last?"최종 승인했어요":"승인했어요 · 다음 결재자에게 넘어갔어요"));if(sheet===sh){sheet=null;drawSheet()}/* 그 사이 다른 창을 열었으면 그 창은 닫지 않음 */}
