@@ -67,7 +67,7 @@ function part1() {
 
   // --- 직원 화면: 되살리기 ---
   const as = P({ a: 'adminSite', s: code, pw: bom }), ap = as.posts.find(p => p.id === post.id);
-  ok('1-11 다른 직원(이봄이) 화면: 지운 사진 목록·지운 사람·때가 옴, 보이는 사진에서는 빠짐', as.ok && as.v === 11 && ap.hiddenPhotos.join() === a1 && ap.hiddenInfo[a1].by === '정진혁' && !!ap.hiddenInfo[a1].at && !ap.photos.includes(a1), ap);
+  ok('1-11 다른 직원(이봄이) 화면: 지운 사진 목록·지운 사람·때가 옴, 보이는 사진에서는 빠짐', as.ok && as.v >= 11 && ap.hiddenPhotos.join() === a1 && ap.hiddenInfo[a1].by === '정진혁' && !!ap.hiddenInfo[a1].at && !ap.photos.includes(a1), ap);
   ok('1-12 직원은 직원이 지운 사진을 받아 볼 수 있음(되살리기 창)', !!P({ a: 'photo', s: code, pw: bom, ids: [a1] }).photos[a1]);
   const same = P({ a: 'hidePhoto', s: code, pw: bom, id: a1 });
   ok('1-13 이미 지운 사진을 또 지우기 → 바뀐 것 없음(same), 기록 안 늘어남·지운 사람 그대로', same.ok && same.same === true && prow(a1)[8] === '정진혁' && rows('옛 값').length === histN0 + 1, same);
@@ -119,7 +119,7 @@ function part1() {
   // --- 소스 ---
   const scopes = JSON.parse(fs.readFileSync(path.join(ROOT, 'intranet/field-script/appsscript.json'), 'utf8')).oauthScopes.map(x => x.split('/').pop()).sort().join();
   ok('1-33 새 권한 없음: appsscript.json OAuth 범위 4개 그대로', scopes === 'drive,script.external_request,script.send_mail,spreadsheets', scopes);
-  ok('1-34 소스: 지우는 동작 없음(setTrashed·deleteRow·removeFile·clearContent·deleteSheet) · doGet v:11', !/setTrashed|deleteRows?\(|removeFile|clearContents?\(|deleteSheet|\.clear\(/.test(SRC) && /v: 11 \}/.test(SRC) && JSON.parse(S.sv.ctx.doGet({ parameter: {} }).text).v === 11);
+  ok('1-34 소스: 지우는 동작 없음(setTrashed·deleteRow·removeFile·clearContent·deleteSheet) · doGet v:12', !/setTrashed|deleteRows?\(|removeFile|clearContents?\(|deleteSheet|\.clear\(/.test(SRC) && /v: 12 \}/.test(SRC) && JSON.parse(S.sv.ctx.doGet({ parameter: {} }).text).v === 12);
   ok('1-35 시험 뒤 사진 탭: 줄 수 = 올린 수 그대로(지워진 줄 없음)', rows('사진').length === 8 && rows('사진').every(x => x[0] && x[4]), rows('사진').length);
   // --- 검토 반려 고침 (2026-12-30): 고치기는 잠금 안에서 읽고 씀 · 날짜가 틀리면 아무것도 안 씀 ---
   { const C = S.sv.ctx, st = S.sv.st, seen = [], r0 = C.rows_, k0 = C.keepOld_, c0 = C.setCell_;

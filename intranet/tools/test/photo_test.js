@@ -67,7 +67,7 @@ async function part1(b){
   for(const [P,who] of [[B,'이봄이'],[C,'채진아'],[A,'대표'],[J,'정진혁']]){const r=await look(P,who);ok('사진 9: '+who+' 화면에 정진혁 사진 3장이 다 보임(그림 열림 · 1600px 이하)',r.n===3&&r.img===3&&r.blob===3&&r.w.every(x=>x>0&&x<=1600),JSON.stringify(r))}
   // 드라이브가 안 되는 직원(이봄이): 화면용만 DB(xf_) 로 · 정진혁 화면에서도 보임
   const xf=await B.evaluate(async()=>{window.__DRVFAIL=true;window.__mockUploads=[];const c=document.createElement('canvas');c.width=900;c.height=700;c.getContext('2d').fillRect(0,0,900,700);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
-    const p=window.__hfT.S().projects.find(x=>x.no==='P-2611-901');await window.__hfT.phUpload(p.id,[new File([b],'드라이브없음.jpg',{type:'image/jpeg'})],'현장 관리');window.__DRVFAIL=false;const L=window.__hfT.phList(p);return {ids:L.map(e=>e.fid),assets:(window.__mockUploads||[]).length}});
+    const p=window.__hfT.S().projects.find(x=>x.no==='P-2611-901');await window.__hfT.phUpload(p.id,[new File([b],'드라이브없음.jpg',{type:'image/jpeg'})],'현장 관리');window.__DRVFAIL=false;const L=window.__hfT.phList(window.__hfT.S().projects.find(x=>x.id===p.id))/* 올리는 사이 목록이 새로 그려질 수 있어 다시 찾음 */;return {ids:L.map(e=>e.fid),assets:(window.__mockUploads||[]).length}});
   ok('사진 10: 드라이브가 막혀도 assets 없이 화면용만 DB(xf_)에 저장',xf.ids.some(x=>/^xf_/.test(x))&&xf.assets===0,JSON.stringify(xf));
   await wait(9000);
   const jx=await look(J,'정진혁');ok('사진 11: 이봄이가 DB(xf_)로 올린 사진도 정진혁 화면에서 열림 (4장)',jx.n===4&&jx.blob===4,JSON.stringify(jx));
