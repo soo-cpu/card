@@ -89,6 +89,7 @@ function part1(){ // ===== 1부: 서버 =====
    await p.addInitScript(`window.__SUBPOLL=2500;window.__MOCKUSER=${JSON.stringify(USERS[who])};`+MOCK);await p.goto('http://hf.test/');await wait(ms||7000);
    await p.evaluate(()=>{window.__hrefs=[];document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-fadm]');if(a){window.__hrefs.push(a.href);e.preventDefault()}})});return p};
   const sheetOf=async(P,id)=>{await P.evaluate(()=>window.__hfT.closeSheet());await wait(250);await P.evaluate(()=>{location.hash='#projects'});await wait(500);await P.evaluate(i=>window.__hfT.open('projects',i),id);await wait(1200);return P.locator('#pjHub .hubshare')};
+  const restOk=(h,base,proj,m)=>{const H=hashOf(h||''),D=dec(H.d||'')||{};return String(h).split('#')[0]===base&&!H.k&&D.proj===proj&&D.m===m&&!('cust' in D)&&!('pin' in D)&&!/홍길동|5678/.test(JSON.stringify(D))};
   const lastHref=P=>P.evaluate(()=>window.__hrefs[window.__hrefs.length-1]||'');
   const A0=await open('admin',12000);const SP={admin:A0};for(const w of ['jjh','bom','cja'])SP[w]=await open(w);
   for(const w of ['admin','jjh','bom','cja']){const P=SP[w],tag=USERS[w].name+': ';
@@ -96,17 +97,17 @@ function part1(){ // ===== 1부: 서버 =====
    let sh=await sheetOf(P,'p1');const n1=await sh.count();
    if(!n1){ok(tag+'p1 고객 공유 칸이 보여야 함 (담당·전체 담당·대표)',false);continue}
    const txt=await sh.innerText();const a=sh.locator('a[data-fadm]');const href0=await a.getAttribute('href');
-   ok(tag+'p1(시공·코드 없음): ‘고객 공유 페이지 열기’ 하나 · 주소는 ?admin 뿐 · 복사 버튼은 아직 없음',/고객 공유 페이지 열기/.test(txt)&&!/고객 공유 페이지 만들기/.test(txt)&&href0===BASE+'?admin'&&await sh.locator('[data-fcopy]').count()===0,href0);
+   ok(tag+'p1(시공·코드 없음): ‘고객 공유 페이지 열기’ 하나 · 쿼리는 ?admin 뿐 · 복사 버튼은 아직 없음 · 늘 붙은 값에 고객 이름·번호·입장권 없음 (v0.99-82)',/고객 공유 페이지 열기/.test(txt)&&!/고객 공유 페이지 만들기/.test(txt)&&restOk(href0,BASE+'?admin','P-2611-901','new')&&await sh.locator('[data-fcopy]').count()===0,href0);
    await a.click();await wait(300);const h=await lastHref(P);const H=hashOf(h),D=dec(H.d||'');
    ok(tag+'누르면 # 뒤에 입장권(k)과 값(d) · 쿼리(?)는 ?admin 그대로',h.split('#')[0]===BASE+'?admin'&&sigOk(KEY,H.k)&&!!D&&Object.keys(H).sort().join()==='d,k',h.slice(0,80));
    ok(tag+'값: 찾기/만들기(auto)·프로젝트 번호·현장명·담당·착공/준공·고객 이름·휴대폰 뒷 4자리',D&&D.m==='auto'&&D.proj==='P-2611-901'&&D.name==='시험 현장 욕실'&&D.mgr==='정진혁 실장'&&D.start==='2026-11-05'&&D.end==='2026-12-20'&&D.cust==='홍길동'&&D.pin==='5678',JSON.stringify(D));
    ok(tag+'공정표 날짜: 같은 공정은 가장 이른 시작~가장 늦은 끝, 끝이 없으면 시작일',D&&JSON.stringify(D.sch)===JSON.stringify([{n:'철거',a:'2026-11-05',b:'2026-11-06'},{n:'타일',a:'2026-11-10',b:'2026-11-15'},{n:'도장',a:'2026-11-18',b:'2026-11-18'}]),JSON.stringify(D&&D.sch));
    const all=h+' '+JSON.stringify(D);
    ok(tag+'주소 어디에도 전체 전화번호·금액·원가·성과금·비밀번호·열쇠 없음 · 정해진 칸만',!FULLTEL.test(all)&&!MONEY.test(all)&&!all.includes(KEY)&&!/pw|pass|비밀번호/i.test(JSON.stringify(D))&&Object.keys(D).every(k=>['v','m','proj','name','mgr','start','end','cust','pin','sch'].includes(k)),Object.keys(D||{}).join());
-   await wait(700);ok(tag+'연 뒤에는 링크가 ?admin 으로 돌아감 (값을 화면에 남기지 않음)',await a.getAttribute('href')===BASE+'?admin');
+   await wait(700);ok(tag+'연 뒤 0.6초가 지나면 입장권이 떨어짐',!hashOf(await a.getAttribute('href')).k);await wait(7700);ok(tag+'8초 뒤에는 늘 붙는 값만 남음 (고객 이름·번호 없음)',await a.getAttribute('href')===href0);
    // p2: 계약 뒤 · 코드 있음
    sh=await sheetOf(P,'p2');if(await sh.count()){const t2=await sh.innerText();const a2=sh.locator('a[data-fadm]');
-    ok(tag+'p2(사후관리·코드 있음): ‘고객 공유 페이지 열기’(?admin&s=코드)·‘고객 주소 복사’·‘고객 화면 보기’',/고객 공유 페이지 열기/.test(t2)&&/고객 주소 복사/.test(t2)&&/고객 화면 보기/.test(t2)&&await a2.getAttribute('href')===BASE+'?admin&s='+CODE&&await sh.locator('a:not([data-fadm])').getAttribute('href')===BASE+'?s='+CODE,t2);
+    ok(tag+'p2(사후관리·코드 있음): ‘고객 공유 페이지 열기’(?admin&s=코드)·‘고객 주소 복사’·‘고객 화면 보기’',/고객 공유 페이지 열기/.test(t2)&&/고객 주소 복사/.test(t2)&&/고객 화면 보기/.test(t2)&&restOk(await a2.getAttribute('href'),BASE+'?admin&s='+CODE,'P-2605-902','sch')&&await sh.locator('a:not([data-fadm])').getAttribute('href')===BASE+'?s='+CODE,t2);
     await a2.click();await wait(300);const h2=await lastHref(P),H2=hashOf(h2),D2=dec(H2.d||'');
     ok(tag+'p2 누르면: # 뒤 입장권 + 공정 날짜만(sch) — 고객 이름·번호는 안 넘김',h2.split('#')[0]===BASE+'?admin&s='+CODE&&sigOk(KEY,H2.k)&&D2&&D2.m==='sch'&&D2.sch.length===1&&D2.sch[0].n==='주방 철거'&&!('cust' in D2)&&!('pin' in D2),JSON.stringify(D2));
     await P.evaluate(()=>{window.__clip='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:t=>{window.__clip=t;return Promise.resolve()}}})});await sh.locator('[data-fcopy]').click();await wait(400);
@@ -114,7 +115,7 @@ function part1(){ // ===== 1부: 서버 =====
    else ok(tag+'p2 고객 공유 칸 없음 (가린 줄)',w==='jjh',w);
    // p3: 계약 전
    sh=await sheetOf(P,'p3');if(await sh.count()){const t3=await sh.innerText(),a3=sh.locator('a[data-fadm]');
-    ok(tag+'p3(상담·계약 전): 지금처럼 ‘고객 공유 페이지 만들기’ · 주소는 ?admin 뿐(옛 ?new=1&name= 없음)',/고객 공유 페이지 만들기/.test(t3)&&await a3.getAttribute('href')===BASE+'?admin',await a3.getAttribute('href'));
+    ok(tag+'p3(상담·계약 전): 지금처럼 ‘고객 공유 페이지 만들기’ · 주소는 ?admin 뿐(옛 ?new=1&name= 없음)',/고객 공유 페이지 만들기/.test(t3)&&restOk(await a3.getAttribute('href'),BASE+'?admin','P-2611-903','new'),await a3.getAttribute('href'));
     await a3.click();await wait(300);const h3=await lastHref(P),D3=dec(hashOf(h3).d||'');
     ok(tag+'p3 누르면: # 뒤 new(현장명·담당·착공·프로젝트 번호) · 고객 이름·번호 없음 · 쿼리 그대로',h3.split('#')[0]===BASE+'?admin'&&D3&&D3.m==='new'&&D3.name==='상담 중 현장'&&D3.proj==='P-2611-903'&&D3.start==='2026-12-01'&&!('cust' in D3)&&!('pin' in D3)&&!('sch' in D3),JSON.stringify(D3))}
    else ok(tag+'p3 고객 공유 칸 없음 (가린 줄)',w!=='admin'&&w!=='cja',w);
