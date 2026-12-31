@@ -7,7 +7,7 @@ module.exports=function makeServer(opt){opt=opt||{};
   const sb=a=>Array.from(a,b=>b>127?b-256:b),ub=a=>Buffer.from(Array.from(a,b=>b&255));
   const Utilities={
     computeHmacSha256Signature:(v,k)=>sb(crypto.createHmac('sha256',Buffer.from(String(k),'utf8')).update(Buffer.from(String(v),'utf8')).digest()),
-    computeDigest:(alg,v)=>sb(crypto.createHash('sha256').update(String(v)).digest()),DigestAlgorithm:{SHA_256:1},
+    computeDigest:(alg,v)=>sb(crypto.createHash(alg==='md5'?'md5':'sha256').update(Array.isArray(v)?ub(v):String(v)).digest()),DigestAlgorithm:{SHA_256:1,MD5:'md5'},
     base64EncodeWebSafe:b=>ub(b).toString('base64').replace(/\+/g,'-').replace(/\//g,'_'),
     base64DecodeWebSafe:s=>{if(/[^A-Za-z0-9_=-]/.test(s)||s.length%4)throw new Error('bad base64');return sb(Buffer.from(s.replace(/-/g,'+').replace(/_/g,'/'),'base64'))},
     base64Encode:b=>ub(b).toString('base64'),base64Decode:s=>sb(Buffer.from(s,'base64')),
@@ -25,13 +25,13 @@ module.exports=function makeServer(opt){opt=opt||{};
   let fid=0;const items={};st.drive={items,fail:{}};
   const iter=a=>{let i=0;return {hasNext:()=>i<a.length,next:()=>a[i++]}};
   const kids=(id,kind)=>Object.keys(items).filter(k=>items[k].parent===id&&items[k].kind===kind);
-  const fileObj=id=>({getId:()=>id,getUrl:()=>'https://drive.test/x/'+id,getName:()=>items[id].name,getSize:()=>items[id].size||0,getMimeType:()=>items[id].mime||'',isTrashed:()=>!!items[id].trashed,getDateCreated:()=>new Date(),getBlob:()=>Utilities.newBlob([],items[id].mime)});
+  const fileObj=id=>({getId:()=>id,getUrl:()=>'https://drive.test/x/'+id,getName:()=>items[id].name,getSize:()=>items[id].size||0,getMimeType:()=>items[id].mime||'',isTrashed:()=>!!items[id].trashed,getDateCreated:()=>new Date(),getBlob:()=>{if(st.drive.fail.read&&st.drive.fail.read(id))throw new Error('read fail');return Utilities.newBlob(items[id].bytes||[],items[id].mime)}});
   function folderObj(id){if(st.drive.fail.open&&st.drive.fail.open(id))throw new Error('no access');if(!items[id])items[id]={kind:'folder',name:id,parent:''};return {getId:()=>id,getUrl:()=>'https://drive.test/f/'+id,getName:()=>items[id].name,isTrashed:()=>!!items[id].trashed,getParents:()=>iter(items[id].parent?[items[id].parent].map(folderObj):[]),
     getFilesByName:x=>iter(kids(id,'file').filter(k=>items[k].name===String(x)).map(fileObj)),
     createFolder:x=>{if(st.drive.fail.folder===true||typeof st.drive.fail.folder==='function'&&st.drive.fail.folder(id))throw new Error('drive fail');const nid='folder'+(++fid);items[nid]={kind:'folder',name:String(x),parent:id};return folderObj(nid)},
     getFoldersByName:x=>iter(kids(id,'folder').filter(k=>items[k].name===String(x)).map(folderObj)),getFolders:()=>iter(kids(id,'folder').map(folderObj)),
     getFiles:()=>iter(kids(id,'file').map(fileObj)),
-    createFile:b=>{if(st.drive.fail.file&&st.drive.fail.file(id))throw new Error('drive fail');const nid='file'+(++fid);items[nid]={kind:'file',name:b&&b._name||'',parent:id,mime:b&&b.getContentType?b.getContentType():'',size:b&&b.getBytes?b.getBytes().length:0};return fileObj(nid)}}}
+    createFile:b=>{if(st.drive.fail.file&&st.drive.fail.file(id))throw new Error('drive fail');const nid='file'+(++fid);items[nid]={kind:'file',name:b&&b._name||'',parent:id,mime:b&&b.getContentType?b.getContentType():'',size:b&&b.getBytes?b.getBytes().length:0};Object.defineProperty(items[nid],'bytes',{value:b&&b.getBytes?b.getBytes():[]});/* 내용 비교 시험용 · 출력에는 안 나옴 */return fileObj(nid)}}}
   const folder=n=>{const nid='folder'+(++fid);items[nid]={kind:'folder',name:String(n),parent:''};return folderObj(nid)};
   const ctx={Utilities,CacheService:{getScriptCache:()=>cacheObj},PropertiesService:{getScriptProperties:()=>({getProperty:k=>st.props[k]===undefined?null:st.props[k],setProperty:(k,v)=>{st.props[k]=String(v)}})},MailApp:{sendEmail:(to,subj,body)=>{if(st.mailFail)throw new Error('mail fail');st.mails.push({to,subj,body})}},
     LockService:{getScriptLock:()=>({waitLock(){st.locks++},releaseLock(){st.locks--}})},SpreadsheetApp:{openById:()=>ss,getActiveSpreadsheet:()=>ss,flush:()=>{st.flushes=(st.flushes||0)+1}},

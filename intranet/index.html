@@ -2323,10 +2323,10 @@ async function phUpload(pid,list,from){const p=(S.projects||[]).find(x=>x.id===p
   if(!p.no&&[...list].some(phIsImg)){toast("프로젝트 번호가 있어야 사진을 올릴 수 있어요 (원본은 그 프로젝트 드라이브 폴더에 보관)");return}
   const box=document.getElementById("phBox"),proc=box?((box.querySelector("#phProc")||{}).value||""):"",note=box?((box.querySelector("#phNote")||{}).value||"").trim().slice(0,200):"";
   const tk=new Map();for(const f of list){if(f&&phIsImg(f))try{tk.set(f,await phTaken(f))}catch(er){}}list=[...list].filter(Boolean).sort((a,b)=>String(tk.get(a)||"").localeCompare(String(tk.get(b)||""))); /* 여러 장: 촬영 날짜 순으로 올림 */
-  const got=[],src=[],pl=[];for(const f of list){if(!f)continue;if(f.size>(phIsImg(f)?40:20)*1024*1024){toast((f.name||"파일")+" : "+(phIsImg(f)?40:20)+"MB가 넘어 올릴 수 없어요");continue}
+  const got=[],src=[],pl=[],used=new Set();for(const f of list){if(!f)continue;if(f.size>(phIsImg(f)?40:20)*1024*1024){toast((f.name||"파일")+" : "+(phIsImg(f)?40:20)+"MB가 넘어 올릴 수 없어요");continue}
     const u={name:f.name||"파일",size:f.size};(PH_UPL[pid]=PH_UPL[pid]||[]).push(u);phRefresh();
     try{const img=phIsImg(f);/* v0.99-51: 사진은 저장 공간(assets) 대신 공유 드라이브 원본 + 화면용 1600px (phStore) · 사진 아닌 파일은 예전 그대로 */
-      const r=img?await phStore(f,p.no):await upAsset(f);const e={id:newId("ph"),fid:r.id,name:r.name||f.name||"파일",type:r.type||f.type||"",size:r.sizeBytes||r.size||f.size||0,d:img&&r.taken?String(r.taken).slice(0,10):todayStr(),at:nowISO(),by:me.id,byName:myName(),from:from||"프로젝트"};if(img){if(r.taken)e.taken=r.taken;if(r.drive)e.drive=r.drive;if(r.origName)e.origName=r.origName;if(r.noOrig){e.noOrig=1;e.osize=f.size}pl.push(r)}if(proc)e.proc=proc;if(note)e.note=note;got.push(e);src.push(f)}
+      const r=img?await phStore(f,p.no,used):await upAsset(f);const e={id:newId("ph"),fid:r.id,name:r.name||f.name||"파일",type:r.type||f.type||"",size:r.sizeBytes||r.size||f.size||0,d:img&&r.taken?String(r.taken).slice(0,10):todayStr(),at:nowISO(),by:me.id,byName:myName(),from:from||"프로젝트"};if(img){if(r.taken)e.taken=r.taken;if(r.drive)e.drive=r.drive;if(r.origName)e.origName=r.origName;if(r.noOrig){e.noOrig=1;e.osize=f.size}pl.push(r)}if(proc)e.proc=proc;if(note)e.note=note;got.push(e);src.push(f)}
     catch(er){upFail(er,f.name)}finally{const L=PH_UPL[pid]||[],k=L.indexOf(u);if(k>=0)L.splice(k,1);phRefresh()}}
   if(!got.length)return [];
   try{await pjLogAdd(pid,"photos",got);toast("현장 사진·파일 "+got.length+"개를 "+(p.no||"")+" 현장 기록에 붙였어요"+phSum(pl))}catch(er){toast("사진 기록을 저장하지 못했어요 · 다시 올려 주세요");return []}
@@ -8595,8 +8595,13 @@ const phNfc=t=>String(t||"").normalize("NFC").trim();
 const phDirRank=t=>{const m=/^(\d{1,2}\s*[.)_-]?\s*)?(현장|공사|시공)?\s*사진\s*(모음|자료|폴더|첩)?$/.exec(phNfc(t));return !m?0:m[2]||m[3]?3:m[1]?1:2}; // 1 = ‘01. 사진’ · 2 = ‘사진’ · 3 = ‘현장사진’ 등 · 0 = 사진 폴더 아님(‘방화판설치사진’ 같은 것)
 const phIsMonth=t=>/^(\d{4}\s*년?[\s.-]*)?\d{1,2}\s*월?$/.test(phNfc(t)),phIsYear=t=>/^\d{4}\s*년$/.test(phNfc(t));
 const PH_SD=new Map();
+// 드라이브 응답이 안 오면 끝없이 기다리지 않게 시간 제한 (폴더 확인 15초 · 보내기 30초 + 1MB마다 8초 · 같은 사진 확인 20초 + 1MB마다 4초). 시간을 넘긴 보내기는 실제로는 저장됐을 수도 있음 → 다시 찾아보고, 모르면 한 번 더 저장 (겹치는 것은 괜찮음)
+const PH_T={dir:15e3,send:3e4,sendMB:8e3,chk:2e4,chkMB:4e3};let phDown=0;
+function phLim(p,ms){let t;return Promise.race([p,new Promise((ok,no)=>{t=setTimeout(()=>no(Object.assign(new Error("slow"),{code:"slow"})),ms)})]).finally(()=>clearTimeout(t))}
+const phMs=(f,a,b)=>a+Math.ceil(f.size/1048576)*b;
+async function phMcp(){if(!mcpCap){try{mcpCap=await phLim(window.claude.use("mcp"),PH_T.dir)}catch(e){mcpCap=null}}return mcpCap}
 // 폴더 번호 → {ok, photo(사진 폴더 번호), why}. 된 것은 10분, 안 된 것은 30초 기억 (사진 여러 장에 한 번만 확인)
-function phSiteDir(id){const h=PH_SD.get(id);if(h&&(h.busy||Date.now()-h.at<(h.ok?6e5:3e4)))return h.p;const r={busy:true,at:0,ok:false};r.p=phSiteDir0(id).catch(()=>({ok:false,why:"현장 폴더를 확인하지 못했어요 (주소·공유드라이브 권한 확인)"})).then(x=>{r.busy=false;r.at=Date.now();r.ok=x.ok;return x});PH_SD.set(id,r);return r.p}
+function phSiteDir(id){const h=PH_SD.get(id);if(h&&(h.busy||Date.now()-h.at<(h.ok?6e5:3e4)))return h.p;const r={busy:true,at:0,ok:false};const q=phSiteDir0(id);r.p=phLim(q,PH_T.dir).catch(e=>({ok:false,why:e&&e.code==="slow"?"드라이브 응답이 늦어 현장 폴더를 확인하지 못했어요":"현장 폴더를 확인하지 못했어요 (주소·공유드라이브 권한 확인)"})).then(x=>{r.busy=false;r.at=Date.now();r.ok=x.ok;return x});PH_SD.set(id,r);q.then(x=>{if(x.ok&&!r.ok&&!r.busy&&PH_SD.get(id)===r)PH_SD.set(id,{busy:false,at:Date.now(),ok:true,p:Promise.resolve(x)})},()=>{})/* 늦게라도 확인되면 다음 사진부터 씀 */;return r.p}
 async function phSiteDir0(id){const no=why=>({ok:false,why}),meta=x=>pdCall("get_file_metadata",{fileId:x,excludeContentSnippets:true});
   if(id===PH_DRIVE)return no("‘폴더 링크’가 현장 폴더가 아니라 드라이브 맨 위예요");
   const m=await meta(id);if(!m.id)return no("‘폴더 링크’의 폴더를 열 수 없어요 (주소·공유드라이브 권한 확인)");if(m.mimeType!==PH_FOLD)return no("‘폴더 링크’가 폴더가 아니에요 · 현장 폴더 주소를 넣어 주세요");if(m.trashed)return no("‘폴더 링크’의 폴더가 휴지통에 있어요");
@@ -8612,23 +8617,31 @@ async function phSiteDir0(id){const no=why=>({ok:false,why}),meta=x=>pdCall("get
   if(o.nextPageToken)return no("현장 폴더 안에 폴더가 너무 많아 사진 폴더를 못 찾았어요");
   if(!under)return no("‘폴더 링크’가 현장 폴더가 아니라 그 안의 폴더예요 · 현장 폴더 주소를 넣어 주세요");
   const r=mcpId(await phMk({title:"01. 사진",parentId:id,contentMimeType:PH_FOLD}));return r.id?{ok:true,photo:r.id}:no("현장 폴더에 쓰기 권한이 없어요")}
-async function phMk(inp){const r=await mcpCap.callTool("Google Drive","create_file",inp);if(r&&r.isError)throw new Error("drive");return r}
+async function phMk(inp){const r=await mcpCap.callTool("Google Drive","create_file",inp);if(r&&r.isError){const t=String((r.content&&r.content[0]&&r.content[0].text)||"");throw Object.assign(new Error("drive"),/time|network|unavailable|internal|\b50\d\b/i.test(t)?{}:{code:"deny"})}return r} // deny = 드라이브가 거절함(저장 안 됨이 확실) · 그 밖의 오류는 저장됐는지 알 수 없음
 const phB64=f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.onerror=no;fr.readAsDataURL(f)});
-// 원본 한 장 보내기 → {drive?, site(현장 폴더로 감), tip(현장 폴더로 못 간 까닭), why(드라이브에 아예 못 간 까닭)} · 던지지 않음
-// 현장 폴더 안 이름 = 촬영시각_파일이름 (현장소통 서버와 같은 모양). 이름·크기가 같은 파일이 이미 있으면 새로 만들지 않고 그것을 씀. drive 에 folder 를 넣지 않음 (folder = 인트라넷 첨부 폴더로 읽는 곳이 있음)
-async function phOrig(f,pno,taken){if(!pno)return {why:"프로젝트 번호가 없어 원본은 드라이브에 못 올렸어요"};if(f.size>15*1024*1024)return {why:"원본이 15MB가 넘어 드라이브에 못 올렸어요 · 드라이브 앱으로 현장 폴더에 직접 넣어 주세요"};
-  if(!mcpCap){try{mcpCap=await window.claude.use("mcp")}catch(e){mcpCap=null}}if(!mcpCap)return {why:"원본을 드라이브에 못 올렸어요 (claude.ai 에 구글 드라이브가 연결돼 있지 않아요)"};
-  const ln=phSiteLink(pno);let tip=ln.why;
-  if(ln.id){const d=await phSiteDir(ln.id);if(!d.ok)tip=d.why;else try{
-    const st=String(taken||"").replace(/[^0-9]/g,"").slice(0,14),title=(st.length===14?st.slice(0,8)+"_"+st.slice(8)+"_":todayStr().replace(/-/g,"")+"_")+String(f.name||"사진.jpg").replace(/[\\\/:*?"<>|\u0000-\u001F]/g," ").trim().replace(/\s+/g,"_");let id="",url="";
-    try{const o=await pdCall("search_files",{query:`title = '${title.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}' and parentId = '${d.photo}' and trashed = false`,pageSize:10,excludeContentSnippets:true}),x=(o.files||[]).find(x=>x&&x.id&&x.title===title&&x.parentId===d.photo&&Number(x.fileSize)===f.size);if(x){id=x.id;url=x.viewUrl||""}}catch(e){}
-    if(!id){const r=mcpId(await phMk({title,parentId:d.photo,base64Content:await phB64(f),contentMimeType:f.type||"image/jpeg",disableConversionToGoogleType:true}));id=r.id;url=r.url}
-    if(!id)throw new Error("no id");return {site:true,drive:{id,dir:d.photo,site:1,url:url||("https://drive.google.com/file/d/"+id+"/view"),at:nowISO()}}}
-    catch(e){PH_SD.delete(ln.id);tip="현장 폴더에 저장하지 못했어요 (공유드라이브 편집 권한 확인)"}}
-  try{const o=await attDriveUp(f,pno,f.name,f.type);if(o)return {drive:o,tip}}catch(e){}
+// 사진 폴더에 이름·크기·내용이 모두 같은 파일이 이미 있는지 → {id,url} 또는 null. 내용을 받아 똑같다고 확인된 것만 (확인 못 하면 null → 새 파일로 저장). used = 같은 묶음의 다른 사진이 쓴 파일(다시 쓰지 않음)
+async function phSame(dir,title,f,b64,used){const o=await phLim(pdCall("search_files",{query:`title = '${title.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}' and parentId = '${dir}' and trashed = false`,pageSize:10,excludeContentSnippets:true}),PH_T.dir),nz=t=>String(t||"").replace(/\s+/g,"").replace(/-/g,"+").replace(/_/g,"/").replace(/=+$/,"");
+  for(const x of (o.files||[]).filter(x=>x&&x.id&&x.title===title&&x.parentId===dir&&Number(x.fileSize)===f.size&&!used.has(x.id)).slice(0,3)){try{const r=await pdCall("download_file_content",{fileId:x.id}),c=nz(r.content||r.base64Content||r.data);if(c&&c===nz(b64))return {id:x.id,url:x.viewUrl||""}}catch(e){}}return null}
+// 원본 한 장 보내기 → {drive?, site(현장 폴더로 감), tip(현장 폴더로 못 간 까닭), why(드라이브에 아예 못 간 까닭), unsure(저장됐는지 확인 못 함)} · 던지지 않음 · 끝없이 기다리지 않음
+// 현장 폴더 안 이름 = 촬영시각_파일이름 (현장소통 서버와 같은 모양). drive 에 folder 를 넣지 않음 (folder = 인트라넷 첨부 폴더로 읽는 곳이 있음)
+async function phOrig(f,pno,taken,used){used=used||new Set();if(!pno)return {why:"프로젝트 번호가 없어 원본은 드라이브에 못 올렸어요"};if(f.size>15*1024*1024)return {why:"원본이 15MB가 넘어 드라이브에 못 올렸어요 · 드라이브 앱으로 현장 폴더에 직접 넣어 주세요"};
+  if(Date.now()-phDown<6e4)return {why:"드라이브 응답이 없어 원본을 아직 못 보냈어요"};/* 방금 두 자리 모두 응답이 없었음 → 1분 동안은 장마다 다시 기다리지 않음 */
+  if(!await phMcp())return {why:"원본을 드라이브에 못 올렸어요 (claude.ai 에 구글 드라이브가 연결돼 있지 않아요)"};
+  const ln=phSiteLink(pno),T=phMs(f,PH_T.send,PH_T.sendMB);let tip=ln.why;
+  if(ln.id){const d=await phSiteDir(ln.id);if(!d.ok)tip=d.why;else{let x=null,un=false;
+    try{const st=String(taken||"").replace(/[^0-9]/g,"").slice(0,14),title=(st.length===14?st.slice(0,8)+"_"+st.slice(8)+"_":todayStr().replace(/-/g,"")+"_")+String(f.name||"사진.jpg").replace(/[\\\/:*?"<>|\u0000-\u001F]/g," ").trim().replace(/\s+/g,"_"),b64=await phB64(f);
+      const same=()=>phLim(phSame(d.photo,title,f,b64,used),phMs(f,PH_T.chk,PH_T.chkMB)).catch(()=>null);x=await same();
+      if(!x)try{const r=mcpId(await phLim(phMk({title,parentId:d.photo,base64Content:b64,contentMimeType:f.type||"image/jpeg",disableConversionToGoogleType:true}),T));if(!r.id)throw new Error("no id");x=r}
+        catch(e){un=(e&&e.code)!=="deny";if(un)x=await same()/* 응답만 끊기고 실제로는 저장됐을 수 있음 */}}catch(e){}
+    if(x){used.add(x.id);return {site:true,drive:{id:x.id,dir:d.photo,site:1,url:x.url||("https://drive.google.com/file/d/"+x.id+"/view"),at:nowISO()}}}
+    if(un){tip="현장 폴더에 저장됐는지 확인하지 못했어요";PH_SD.set(ln.id,{busy:false,at:Date.now(),ok:false,p:Promise.resolve({ok:false,why:"드라이브 응답이 늦어 현장 폴더에 못 보냈어요"})})/* 30초 뒤 다시 */}
+    else{tip="현장 폴더에 저장하지 못했어요 (공유드라이브 편집 권한 확인)";PH_SD.delete(ln.id)}}}
+  let bad=null;try{const o=await phLim(attDriveUp(f,pno,f.name,f.type),T);if(o){used.add(o.id);return {drive:o,tip}}}catch(e){bad=e||{}}
+  if(bad&&bad.code==="slow")phDown=Date.now();
+  if(bad&&!/^(no id|폴더를 못 만듦)$/.test(bad.message||""))return {unsure:true,why:"원본이 드라이브에 저장됐는지 확인하지 못했어요"};
   return {why:"원본을 드라이브에 못 올렸어요 (claude.ai 구글 드라이브 연결·현장 공유드라이브 편집 권한 확인)"}}
 // 여러 장 올린 뒤 한 줄 안내 (어디로 갔는지)
-function phSum(L){const a=L.filter(r=>r.site).length,b=L.filter(r=>r.drive&&!r.site),c=L.filter(r=>r.noOrig);return (a?" · 원본 "+a+"장은 드라이브 현장 폴더에":"")+(b.length?" · 원본 "+b.length+"장은 드라이브 ‘인트라넷 첨부’에 ("+b[0].tip+")":"")+(c.length?" · 원본 "+c.length+"장은 드라이브에 못 갔어요 — 휴대폰의 원본을 지우지 말고 ‘원본 보내기’를 눌러 주세요 ("+c[0].why+")":"")}
+function phSum(L){const a=L.filter(r=>r.site).length,b=L.filter(r=>r.drive&&!r.site),c=L.filter(r=>r.noOrig);return (a?" · 원본 "+a+"장은 드라이브 현장 폴더에":"")+(b.length?" · 원본 "+b.length+"장은 드라이브 ‘인트라넷 첨부’에 ("+b[0].tip+")":"")+(c.length?" · 원본 "+c.length+(c.some(r=>r.unsure)?"장은 드라이브에 저장됐는지 확인하지 못했어요":"장은 드라이브에 못 갔어요")+" — 휴대폰의 원본을 지우지 말고 ‘원본 보내기’를 눌러 주세요 ("+c[0].why+")":"")}
 const phNoOrig=e=>!!e&&phImg(e)&&phSpecial(e.fid)&&!(e.drive&&e.drive.id)&&(!!e.noOrig||/^xf_/.test(e.fid)&&!e.ref);
 function phPlaceHTML(p,L){if(!p||!p.no)return "";const ln=phSiteLink(p.no),n=L.filter(e=>phNoOrig(e)&&!e.hid).length;return `<div class="hint" id="phPlace">${ln.id?"사진 원본은 드라이브의 이 현장 폴더(‘01. 사진’)에 모여요":"사진 원본은 지금 드라이브 ‘인트라넷 첨부’에 모여요 · "+esc(ln.why)}${n?` · <b>원본이 드라이브에 없는 사진 ${n}장</b> (‘원본 보내기’로 다시 보내 주세요)`:""}</div>`}
 // 원본 다시 보내기: 방금 올린 파일이면 바로, 아니면 휴대폰·PC에서 같은 사진을 다시 고름 → 사진 줄은 그대로 두고 phAct 에 드라이브 위치만 덧붙임
@@ -8637,20 +8650,21 @@ function phKeepFile(id,f){PH_FILE.set(id,f);if(PH_FILE.size>20)PH_FILE.delete(PH
 async function phResend(pid,phid,file){if(PV){pvDeny().catch(()=>{});return}const p=(S.projects||[]).find(x=>x.id===pid),e=p&&phList(p).find(x=>x.id===phid);if(!e||!phNoOrig(e)||PH_SEND.has(phid))return;
   if(!file){const nm=String(e.origName||e.name||"");toast("같은 사진(원본)을 골라 주세요: "+nm);const i=document.createElement("input");i.type="file";i.accept="image/*,.heic,.heif";i.onchange=()=>{if(i.files&&i.files[0])phResend(pid,phid,i.files[0])};i.click();return}
   if(!(e.osize?e.osize===file.size:phNfc(file.name)===phNfc(e.origName||e.name))){toast("다른 사진 같아요 · ‘"+(e.origName||e.name||"사진")+"’ 원본을 골라 주세요");return}
-  PH_SEND.add(phid);toast("원본 보내는 중…");try{const r=await phOrig(file,p.no,e.taken||await phTaken(file));if(!r.drive){phKeepFile(e.fid,file);toast(r.why);return}
+  PH_SEND.add(phid);phDown=0;toast("원본 보내는 중…");try{const r=await phOrig(file,p.no,e.taken||await phTaken(file));if(!r.drive){phKeepFile(e.fid,file);toast(r.why);return}
     await pjLogAdd(pid,"phAct",[{id:newId("pa"),ph:phid,act:"drive",drive:r.drive,at:nowISO(),by:me.id}]);PH_FILE.delete(e.fid);phRefresh();toast(r.site?"원본을 드라이브 현장 폴더에 보냈어요":"원본을 드라이브 ‘인트라넷 첨부’에 보냈어요 · "+r.tip)}
   catch(er){phKeepFile(e.fid,file);toast("보내지 못했어요 · 다시 눌러 주세요")}finally{PH_SEND.delete(phid)}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-phorig]");if(!t)return;e.preventDefault();const b=document.getElementById("phBox");if(!b)return;const id=t.dataset.phorig,p=(S.projects||[]).find(x=>x.id===b.dataset.phpid),x=p&&phList(p).find(y=>y.id===id);if(x)phResend(p.id,id,PH_FILE.get(x.fid))});
 // 사진 한 장 저장 → 첨부 줄 {id,name,type,size,taken,drive?,orig?} · 실패하면 throw (assets 에는 안 올림)
-async function phStore(f,pno){if(PV)return pvDeny();if(!db||mode!=="shared"){const e=new Error("db");e.friendly="연습 모드라 사진을 올릴 수 없어요 · claude.ai 인트라넷 링크로 열어 주세요";throw e}
+async function phStore(f,pno,used){if(PV)return pvDeny();if(!db||mode!=="shared"){const e=new Error("db");e.friendly="연습 모드라 사진을 올릴 수 없어요 · claude.ai 인트라넷 링크로 열어 주세요";throw e}
   let disp;try{disp=await toJpeg(f)}catch(er){const e=new Error("heic");e.friendly=(f.name||"사진")+" : 이 사진 형식(HEIC 등)을 바꿀 수 없어요. 카메라 설정을 ‘호환성 우선(JPG)’으로 하거나 사진을 캡처해서 올려 주세요";throw e}
-  const taken=await phTaken(f),og=await phOrig(f,pno,taken),orig=og.drive||null,why=og.why||"";let dv="";
-  if(pno)
-    {try{if(!mcpCap){try{mcpCap=await window.claude.use("mcp")}catch(er){mcpCap=null}}if(!mcpCap)throw new Error("no mcp");const folder=(orig&&orig.folder)||await attFolder(pno);const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.onerror=no;fr.readAsDataURL(disp)});
-      const r=await mcpCap.callTool("Google Drive","create_file",{title:todayStr()+" 보기용 "+String(f.name||"사진").replace(/\.[^.]+$/,"")+".jpg",parentId:folder,base64Content:b64,contentMimeType:"image/jpeg",disableConversionToGoogleType:true});dv=mcpId(r).id||""}catch(er){dv=""}}
+  const taken=await phTaken(f);let dv="";
+  if(pno&&Date.now()-phDown>=6e4)/* 화면용을 먼저 저장 (원본이 늦거나 실패해도 꼭 남게) · 드라이브가 늦으면 DB 로 */
+    {try{if(!await phMcp())throw new Error("no mcp");const ms=phMs(disp,PH_T.send,PH_T.sendMB),folder=await phLim(attFolder(pno),ms);const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.onerror=no;fr.readAsDataURL(disp)});
+      const r=await phLim(mcpCap.callTool("Google Drive","create_file",{title:todayStr()+" 보기용 "+String(f.name||"사진").replace(/\.[^.]+$/,"")+".jpg",parentId:folder,base64Content:b64,contentMimeType:"image/jpeg",disableConversionToGoogleType:true}),ms);dv=mcpId(r).id||""}catch(er){dv=""}}
   let id;if(dv)id="dv_"+dv;else{const x=await xfSave(disp);id=x.id}
   try{PH_SRC.set(id,URL.createObjectURL(disp))}catch(er){}
-  const e={id,name:f.name||disp.name,type:"image/jpeg",size:disp.size,taken};/* 이름은 고른 파일 이름 그대로 (그림은 1600px 화면용) */if(orig)e.drive=orig;if(f.name&&f.name!==disp.name)e.origName=f.name;if(og.site)e.site=true;if(og.tip)e.tip=og.tip;if(!orig){e.noOrig=1;e.why=why;phKeepFile(id,f)}return e}
+  const og=await phOrig(f,pno,taken,used),orig=og.drive||null,why=og.why||"";
+  const e={id,name:f.name||disp.name,type:"image/jpeg",size:disp.size,taken};/* 이름은 고른 파일 이름 그대로 (그림은 1600px 화면용) */if(orig)e.drive=orig;if(f.name&&f.name!==disp.name)e.origName=f.name;if(og.site)e.site=true;if(og.tip)e.tip=og.tip;if(og.unsure)e.unsure=true;if(!orig){e.noOrig=1;e.why=why;phKeepFile(id,f)}return e}
 // 보기: 화면용 사진 받기 (dv_ = 보는 사람의 구글 드라이브 연결 · xf_ = DB 조각) — 한 번에 3장씩, 받은 것은 이 화면에서 기억
 async function phBlob(id){id=String(id);if(id.startsWith("xf_"))return (await xfBlob(id)).blob;if(id.startsWith("dv_")){const r=await pdCall("download_file_content",{fileId:id.slice(3)});const b64=r.content||r.base64Content||r.data||"";if(!b64)throw new Error("사진 내용 없음");const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new Blob([u8],{type:r.mimeType||"image/jpeg"})}
   const rr=await fetch("/_blob/"+id);if(!rr.ok)throw new Error("파일을 못 받음");return await rr.blob()}
@@ -8678,11 +8692,11 @@ const PH_COLS=["projects","sites","reports"];
 const phKeep=f=>!!f&&!!sheet&&PH_COLS.includes(sheet.col)&&(/^image\//.test(f.type||"")||/^dv_/.test(String(f.id||"")));
 async function uploadFiles(list){
   if(!assets&&!db){toast("연습 모드라 파일을 올릴 수 없어요 · claude.ai 인트라넷 링크로 열어 주세요");return}
-  for(const f of list){
+  const used=new Set();for(const f of list){
     if(f.size>20*1024*1024){toast(f.name+" : 20MB가 넘어 올릴 수 없어요");continue}
     const sh=sheet;sh.upl=(sh.upl||[]).concat([f.name||"파일"]);drawFiles();
     try{toast("올리는 중… "+f.name);const pno=attPno();
-      if(PH_COLS.includes(sh.col)&&phIsImg(f)){/* v0.99-51: 현장 사진(프로젝트·현장·업무 보고)은 저장 공간(assets)에 안 둠 — 원본 드라이브 + 화면용 1600px */const r=await phStore(f,pno);const en={id:r.id,name:r.name,type:r.type,size:r.size,taken:r.taken};if(r.drive)en.drive=r.drive;if(r.origName)en.origName=r.origName;if(r.noOrig){en.noOrig=1;en.osize=f.size}sh.files.push(en);toast("사진을 붙였어요: "+(r.origName||r.name)+" · 저장을 눌러야 남아요"+(pno||r.why?phSum([r]):""));if(sh.col==="projects"&&sh.id)gjMaybe(sh.id,f,en);continue}
+      if(PH_COLS.includes(sh.col)&&phIsImg(f)){/* v0.99-51: 현장 사진(프로젝트·현장·업무 보고)은 저장 공간(assets)에 안 둠 — 원본 드라이브 + 화면용 1600px */const r=await phStore(f,pno,used);const en={id:r.id,name:r.name,type:r.type,size:r.size,taken:r.taken};if(r.drive)en.drive=r.drive;if(r.origName)en.origName=r.origName;if(r.noOrig){en.noOrig=1;en.osize=f.size}sh.files.push(en);toast("사진을 붙였어요: "+(r.origName||r.name)+" · 저장을 눌러야 남아요"+(pno||r.why?phSum([r]):""));if(sh.col==="projects"&&sh.id)gjMaybe(sh.id,f,en);continue}
       const r=await upAsset(f);const en={id:r.id,name:r.name,type:r.type,size:r.sizeBytes||f.size};sh.files.push(en);toast("첨부했어요: "+r.name+" ("+fsize(en.size)+") · 저장을 눌러야 남아요");if(pno)attDriveCopy(en,f,pno);if(sh.col==="projects"&&sh.id)gjMaybe(sh.id,f,en)}
     catch(e){upFail(e,f.name)}
     finally{const k=(sh.upl||[]).indexOf(f.name||"파일");if(k>=0)sh.upl.splice(k,1);if(sheet===sh)drawFiles()}
@@ -9533,7 +9547,7 @@ if(window.claude&&window.claude.use){connVeil(true,"잠시만 기다려 주세�
   if(window.__MOCKUSER)window.__hfT={pjMoney,leaveInfo,as:{lock:lockScreen,vlOpen,redraw:drawSheet,errLog,errFlush,fb:openFeedback,vl:()=>VL,stat:()=>JSON.parse(JSON.stringify(ASS))},smsOpen,aieOpen,aie:()=>AIE&&JSON.parse(JSON.stringify(AIE)),aieAge:ms=>{if(AIE&&AIE.sentAt)AIE.sentAt-=ms},aieReset:()=>{AIE=null;aieDraw()},openQ:(i,tab)=>{qOpenTab=tab||"";sheet=null;openSheet("quotes",i)},qe:()=>sheet&&{tab:sheet.qtab,pno:(sheet.data||{}).pno,qe:(sheet.qe||[]).map(l=>[l.space,l.name,l.q,l.unit,l.price])},aptName,telFmt,busy:()=>syncBusy,workSync,isoSync,pnoUsed,nextCustCode,put,rmCascade,trashRestoreOne,once,S:()=>S,apdel:()=>APDEL,docNo:id=>apDocNo(S.approvals.find(x=>x.id===id)),bk:()=>backupDaily(),gone:()=>Object.keys(WGONE),sheet:()=>sheet&&{col:sheet.col,id:sheet.id},open:(c,i)=>{sheet=null;openSheet(c,i)},closeSheet:()=>{sheet=null;drawSheet()},pc:id=>pcGet(id),pcXlPick:id=>pcXlPick(S.projects.find(x=>x.id===id)),qxGap,qxGen,gjXl:(wb,h)=>gjXlParse(wb,h),cal:()=>(CAL.all||[]).slice(),gj:()=>GJ&&JSON.parse(JSON.stringify(GJ)),phList:id=>phList(S.projects.find(x=>x.id===id)),df:()=>DF&&JSON.parse(JSON.stringify({pid:DF.pid,fid:DF.fid,name:DF.name,st:DF.st,msg:DF.msg,wait:DF.wait,off:DF.off,n:DF.files.length,q:DF.q,g:DF.g,m:DF.m,offer:!!DF.offer,lk:DF.lk,res:DF.res,pick:DF.So&&{q:DF.So["견적서"].pick&&DF.So["견적서"].pick.t,g:DF.So["공정표"].pick&&DF.So["공정표"].pick.t,qs:DF.So["견적서"].sure,gs:DF.So["공정표"].sure}})),dfKind,dfMatParse,dfPdfQuote,dfPdfLines,dfAISafe,dfAIPdf,dfAIXl,dfSus,dfZ,dfNoWon,dfMs:()=>DF&&DF.So&&{p:DF.So["마감재"].pick&&DF.So["마감재"].pick.t,s:DF.So["마감재"].sure},dfVer,dfBase,dfSort,dfFid,dfLinks:id=>dfLinks(S.projects.find(x=>x.id===id)),pd:()=>PD&&{cur:PD.cur,folders:PD.folders.map(f=>({id:f.id,name:f.name,src:f.src})),files:PD.files,busy:PD.busy,msg:PD.msg},nav:()=>NAV.map(e=>e.k),navBack:()=>navBack(),navDirty:()=>navDirty(),navRet:()=>navRet&&navRet.from,drvs:()=>DRVS&&DRVS.items,myhr:()=>MYHR,subs:()=>Object.assign({},SUBSTAT),workAt:()=>WORK_AT,gemTok:()=>GEMTOK,gemIssue:()=>gemIssue(true),gemDbg:async()=>{const r={on:gemOn(),api:rdApi(),LD:GEMTOK_LD,admin:me.admin,mode,PV:!!PV,st:S.staff.map(x=>x.uid)};try{r.tok=(await gemTokLoad()).length;r.t=await gemMyTicket()}catch(e){r.err=String(e&&e.message||e)}return r},gemHtmlAs:(id,m)=>{const o=mode;mode=m;try{return gemHTML(S.projects.find(x=>x.id===id),id)}finally{mode=o}}}; // 시험 도구(가짜 저장소)에서만 생기는 손잡이 — 실제 화면에는 없음
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{ar:{norm:arNorm,match:()=>rvMatch(),row:no=>arRow(pjOf(no)),stl:no=>{const x=stlData(pjOf(no));return {ca:x.ca,got:x.got,left:x.left,basis:x.basis}},cust:code=>custLeft(S.customers.find(c=>c.code===code)),red:()=>redItems(),boss:()=>bossAlerts(),act:arAct}});
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{cvFonts,payslip,printHTML,hfFontNeed,hfFontReady}); /* 시험 도구 전용 (글꼴 대기) */
-  if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{phUpload:(...a)=>phUpload(...a),phList:p=>phList(p),pjRaw:r=>pjRaw(r),fsData:(i,m)=>fsData(i,m),phSiteLink,phDirRank,phStore:(f,p)=>phStore(f,p),phResend:(...a)=>phResend(...a),phFileClear:()=>PH_FILE.clear(),phSD:PH_SD,attKnown:n=>attFolderKnown(n),phSrc:id=>phSrc(id),phBlobSize:async id=>(await phBlob(id)).size});
+  if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{phUpload:(...a)=>phUpload(...a),phList:p=>phList(p),pjRaw:r=>pjRaw(r),fsData:(i,m)=>fsData(i,m),phSiteLink,phDirRank,phStore:(f,p)=>phStore(f,p),phResend:(...a)=>phResend(...a),phFileClear:()=>PH_FILE.clear(),phSD:PH_SD,phT:PH_T,attKnown:n=>attFolderKnown(n),phSrc:id=>phSrc(id),phBlobSize:async id=>(await phBlob(id)).size});
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{vl:()=>VL&&JSON.parse(JSON.stringify(Object.assign({},VL,{ctl:null}))),vlv:()=>JSON.parse(JSON.stringify(VLV)),vlb:()=>JSON.parse(JSON.stringify(VLB)),vlbLoad:()=>vlbLoad(true),vlOpen,vlPjs:()=>vlPjs().map(p=>p.id),vlSens,vlMask,vlNoMoney,vlPrompt:t=>vlPrompt(t),vlMatch:n=>{const p=vlMatch(n,vlPjs());return p?p.id:null},vlDenied:()=>vlDenied,vlNoAI:()=>vlNoAI,vlLeft:n=>{if(VL)VL.left=n}});
   if(window.__MOCKUSER&&window.__hfT)Object.assign(window.__hfT,{gs:()=>gsLast,sc:()=>scLast,rf:()=>rfLast,rfNext,rfList,rfUntil,refCodeOf,scInfo,scTexts,gsNow,gsCfg,routeAuto:typeof routeAuto==="function"?routeAuto:null,fstKey,fstSignJs,fstSign,fstCan,hubShareHTML,fsData,fsSched,qaBuild,qaPlan,qaDoc,qaFileName,hfro,qaInit,qaP:()=>QA_P,qaSheet:()=>sheet&&{qa:sheet.qa,qe:sheet.qe,costPlain:!!sheet.costPlain},vat10,withVat,cpg:()=>CPG,cmaskNative:()=>CMASK_NATIVE,gnQr,gnUrl,gnCoupon,gnTelOf,gnCfg,gnDefaults,gnBtnHTML,gnOpen,gnMake,gnPaper,gn:()=>GN&&JSON.parse(JSON.stringify({f:GN.f,coupon:GN.coupon,pid:GN.pid,logged:GN.logged,last:GN.last||null})),gnCanvas:()=>GN?gnMake().canvas:null,gnDefaults,gnUnit,gnStatRows,gnStatPull,gnStatSees,keepLog:()=>KEEP_LOG}); // 시험 도구(가짜 저장소)에서만 생기는 손잡이 — 실제 화면에는 없음
   if(me.admin)db.collection("activity").orderBy("at","desc").limit(40).onSnapshot(snap=>{S.activity=snap.docs.map(d=>Object.assign({id:d.id},d.data()));render();resolveNames()},()=>{});
