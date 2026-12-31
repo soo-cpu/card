@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 현장소통 화면 2026-12-30 v12 (서버 Code.gs v12와 짝, v9·v11 서버와도 동작) · 대표 지시: 사진 원본은 인트라넷 폴더 링크의 현장 폴더(‘01. 사진’)로 — 인트라넷에서 열 때 폴더 번호를 # 뒤로 받아 서버에 한 번 알림, 직원 화면에만 연결 여부 표시(폴더 주소는 안 보임) · 이전: -->
+<!-- 현장소통 화면 2026-12-30 v12 (서버 Code.gs v12와 짝, v9·v11 서버와도 동작) · 대표 지시: 사진 원본은 인트라넷 폴더 링크의 현장 폴더(‘01. 사진’)로 — 인트라넷에서 열 때 폴더 번호를 # 뒤로 받아 서버에 한 번 알림, 직원 화면에만 연결 여부 표시(폴더 주소는 안 보임) · 같은 인트라넷 프로젝트의 현장이 이미 있으면 ‘현장 추가’ 창 대신 그 현장을 엶, 서버가 이미 있다고 하면 새로 만들지 않고 안내, 빈 고객 확인 번호가 채워지면 알림 · 이전: -->
 <!-- 현장소통 화면 2026-12-30 v11 (서버 Code.gs v11과 짝, v9 서버와도 동작 — 직원 사진 지우기·글 날짜/공정 고치기만 '서버 v11 필요') · 직원 요청 45번: 직원도 사진 지우기(숨김)·되살리기·글/사진 고치기(날짜·공정·사진 구분·내용·사진 더 넣기), 누가·언제 표시, 고객 화면에는 버튼·숨긴 사진 없음 · 46번: 공정 완료 체크 줄마다 [사진] — 올리면 '사진 모아 보기'에 바로 · v10(확정 마감재·도면)은 배포 안 된 보관 판이라 여기에 없음 · 이전: -->
 <!-- 현장소통 화면 2026-11-27 v9 (서버 Code.gs v9과 짝, v7·v8 서버와도 동작 — 새 버튼만 '서버 v9 필요' 안내) · 공정 [완료](완료 날짜·되돌리기) · 결제 [입금 완료](날짜·되돌리기) · 공정표 엑셀(xlsx·csv)·표 붙여넣기 · 기존 현장 '공정표 추가/수정' · 고객 화면 진행률(완료 공정/전체)·완료 날짜·결제 상태 · 고객 화면 가벼운 자동 새로 고침 · 이전: -->
 <!-- 현장소통 화면 2026-11-26 v7 (서버 Code.gs v7과 짝, v6 서버와도 동작) · 사진 여러 장 한 번에(촬영 순) · 직원 원본 저장(uploadOrig) · 대표만 사진 지우기(숨김, 원본 남음) · 고객 화면 직원 정보 뺌 · 서버 주소 칸은 서버 없을 때 관리 화면에만 · 이전: -->
@@ -380,11 +380,11 @@ const Local = (() => {
     ticket: d => { if (!TICKET_RE.test(String(d.k || ""))) throw new Error("입장권 모양이 맞지 않아요"); const t = uid("T"); try { sessionStorage.setItem("field_preview_tk", t); } catch (e) {} return { token: t }; }, // 미리보기: 모양만 확인
     sites: d => { admin(d); const b = load(); return { sites: b.sites.filter(s => !s.hidden).map(s => Object.assign(pub(s), { pinOn: !!s.pin, proj: s.proj || "", cust: s.cust || "", pin: s.pin || "", createdAt: s.createdAt, postCount: b.posts.filter(p => p.code === s.code && !p.hidden).length, newCount: b.posts.filter(p => p.code === s.code && p.by === "c" && p.createdAt > (s.adminSeenAt || "")).length + b.comments.filter(c => c.code === s.code && c.by === "c" && c.createdAt > (s.adminSeenAt || "")).length })) }; },
     adminSite: d => { admin(d); const s = site(d.s); const r = Object.assign({ site: Object.assign(pub(s), { pin: s.pin || "", proj: s.proj || "", cust: s.cust || "" }), pinOn: !!s.pin, v: 12 }, bundle(s.code, true, s.adminSeenAt, !/^T:/.test(String(d.pw)))); s.adminSeenAt = nowStr(); save(); return r; },
-    addSite: d => { admin(d); if (!d.name) throw new Error("현장 이름을 적어 주세요"); const code = code24(); load().sites.push({ code, name: d.name, manager: d.manager || "", phone: d.phone || "", address: d.address || "", start: d.start || "", end: d.end || "", stages: d.stages || [], status: "진행", createdAt: nowStr(), adminSeenAt: nowStr(), payments: d.payments || [], pin: d.pin || "", proj: d.proj || "", cust: d.cust || "" }); save(); return { code }; },
+    addSite: d => { admin(d); if (!d.name) throw new Error("현장 이름을 적어 주세요"); const o = d.proj && load().sites.find(x => !x.hidden && x.proj === d.proj); if (o) return { code: o.code, exist: true, name: o.name }; const code = code24(); load().sites.push({ code, name: d.name, manager: d.manager || "", phone: d.phone || "", address: d.address || "", start: d.start || "", end: d.end || "", stages: d.stages || [], status: "진행", createdAt: nowStr(), adminSeenAt: nowStr(), payments: d.payments || [], pin: d.pin || "", proj: d.proj || "", cust: d.cust || "" }); save(); return { code }; },
     projSite: d => { admin(d); const b = load(); let s = d.s ? site(d.s) : b.sites.find(x => !x.hidden && x.proj && x.proj === d.proj); let created = false, n = 0; // 미리보기: 서버(projSite)와 같은 규칙
       if (!s) { if (!d.proj) throw new Error("프로젝트 번호가 없어요"); const st = (d.stages || []).filter(x => x.a).map(x => ({ n: x.n, s: 0, a: x.a, b: x.b || x.a })); s = { code: code24(), name: d.name || "홈퍼니싱 현장" /* 현장명은 고객 화면에 나감 — 고객 이름·프로젝트 번호 안 씀 */, manager: d.manager || "", phone: "", address: "", start: d.start || "", end: d.end || "", stages: st.length ? st : DEF_STAGES.map(n => ({ n, s: 0 })), status: "진행", createdAt: nowStr(), adminSeenAt: nowStr(), payments: [], pin: /^\d{4}$/.test(String(d.pin || "").trim()) ? String(d.pin).trim() : "", proj: d.proj, cust: d.cust || "" }; b.sites.push(s); created = true; n = st.length; }
       else if ((d.stages || []).length) { const key = x => String(x || "").replace(/\s+/g, "").toLowerCase(), used = {}; const out = d.stages.filter(x => x.a).map(x => { const i = s.stages.findIndex((y, j) => !used[j] && key(y.n) === key(x.n)); if (i >= 0) used[i] = 1; return { n: x.n, s: i >= 0 ? s.stages[i].s : 0, a: x.a, b: x.b || x.a }; }); s.stages.forEach((x, i) => { if (!used[i] && x.s > 0) out.push(x); }); if (JSON.stringify(out) !== JSON.stringify(s.stages)) { (b.hist = b.hist || []).push({ code: s.code, old: JSON.stringify(s.stages), at: nowStr() }); s.stages = out; n = out.length; } }
-      if (!created && !s.cust && d.cust) s.cust = d.cust; save(); return { code: s.code, created, sched: n, pinOn: !!s.pin }; },
+      if (!created && !s.cust && d.cust) s.cust = d.cust; let pinSet = false; if (!created && !s.pin && /^\d{4}$/.test(String(d.pin || "").trim()) && (!s.proj || s.proj === d.proj)) { s.pin = String(d.pin).trim(); pinSet = true; } save(); return { code: s.code, created, sched: n, pinOn: !!s.pin, pinSet }; },
     updateSite: d => { admin(d); const s = site(d.s); Object.assign(s, d.fields || {}); save(); return {}; },
     adminPost: d => { admin(d); const s = site(d.s); load().posts.push({ id: uid("P"), code: s.code, date: d.date || today(), by: "a", author: d.author || "홈퍼니싱", stage: d.stage || "", kind: d.kind || "공정", text: d.text || "", important: !!d.important, photos: d.photos || [], createdAt: nowStr() }); save(); return {}; },
     importFolder: d => { admin(d); throw new Error("미리보기에서는 드라이브 폴더를 못 열어요 — 서버(Code.gs v1) 연결 뒤에 돼요"); },
@@ -1153,11 +1153,16 @@ function siteForm(s, pre) {
     $("#fGo", m).disabled = true;
     try {
       if (isNew) {
-        const r = await call("addSite", Object.assign({ pw: PW, proj: s.proj || "" }, s.folder ? { folder: s.folder } : {}, f)); m.remove();
+        const r = await call("addSite", Object.assign({ pw: PW, proj: s.proj || "", dup: 1 }, s.folder ? { folder: s.folder } : {}, f));
+        if (r.exist) { // v12: 같은 프로젝트의 현장이 이미 있음 — 새로 만들지 않음. 적은 내용은 창에 그대로 (연결이 끊겨 다시 보낸 때는 방금 만든 현장일 수도 있어 ‘확인해 주세요’로)
+          $("#fErr", m).innerHTML = '이 프로젝트의 현장이 이미 있어서 새로 만들지 않았어요 · ' + esc(r.name || "") + '<br>그 현장을 열어 적으신 내용이 들어 있는지 확인해 주세요. <a class="btn sm" id="fOld" style="margin-top:6px" href="?admin&s=' + esc(r.code) + '">그 현장 열기</a>';
+          $("#fGo", m).disabled = false; return;
+        }
+        m.remove();
         let on = false; try { const c = await call("adminSite", { s: r.code, pw: PW }); on = !!c.pinOn; } catch (x) {} // 서버가 실제로 번호를 저장했는지 (옛 서버면 false)
-        shareModal(Object.assign({ code: r.code }, f, { pin: "", pinOn: on }), true); listView(); if (r.dir === "bad") toast(dirBad(r), 5000);
+        shareModal(Object.assign({ code: r.code }, f, { pin: "", pinOn: on }), true); listView(); if (r.hid) toast("예전에 지운 현장이 있던 프로젝트예요 · 새 현장으로 만들었어요", 5000); if (r.dir === "bad") toast(dirBad(r), 5000);
       }
-      else { await call("updateSite", { s: CODE, pw: PW, fields: f, rev: s.rev || "" }); m.remove(); toast("저장했어요"); refresh(); } // v9: rev = 불러온 때 값 (그 사이 다른 기기가 바꾸면 서버가 거절)
+      else { if (pin === String(s.pin || "")) delete f.pin; /* v12: 안 바꾼 확인 번호는 보내지 않음 — 그 사이 인트라넷에서 채워진 번호를 빈칸으로 지우지 않게 */ await call("updateSite", { s: CODE, pw: PW, fields: f, rev: s.rev || "" }); m.remove(); toast("저장했어요"); refresh(); } // v9: rev = 불러온 때 값 (그 사이 다른 기기가 바꾸면 서버가 거절)
     } catch (e) {
       if (/다른 기기에서 바뀌었어요/.test(e.message)) { m.remove(); toast(e.message + " — 최신 내용으로 다시 불러왔어요. 고친 내용을 한 번 더 넣어 주세요", 5000); refresh(); return; }
       $("#fErr", m).textContent = e.message; $("#fGo", m).disabled = false;
@@ -1258,7 +1263,7 @@ async function listView() {
   app.onclick = e => { const c = e.target.dataset && e.target.dataset.share; if (c) shareModal(list.find(x => x.code === c)); };
   const sQ = $("#sQ"); // v2: 화면 안에서 바로 거름 (서버에 다시 묻지 않음)
   sQ.oninput = () => { const q = sQ.value.replace(/\s+/g, "").toLowerCase(); let n = 0; app.querySelectorAll(".sc[data-q]").forEach(el => { const on = !q || el.dataset.q.includes(q); el.hidden = !on; if (on) n++; }); $("#sQn").textContent = q ? n + "곳 찾음" : ""; };
-  return true;
+  return list;
 }
 
 /* ============ PDF ============ */
@@ -1361,7 +1366,7 @@ async function autoOpen() {
   await openSite();
   if (!D) return;
   if (r.created) shareModal(Object.assign({}, D.site, { pinOn: !!r.pinOn }), true);
-  else toast(r.sched ? "인트라넷 공정표 날짜로 공정 " + r.sched + "단계를 맞췄어요" : (A.m === "auto" ? "이미 만든 현장을 열었어요" : A.sch.length ? "공정 날짜가 이미 같아요" : "현장을 열었어요") + (r.dir === "set" ? " · 사진 원본 폴더도 연결했어요" : ""), 3000);
+  else toast((r.sched ? "인트라넷 공정표 날짜로 공정 " + r.sched + "단계를 맞췄어요" : (A.m === "auto" ? "이미 만든 현장을 열었어요" : A.sch.length ? "공정 날짜가 이미 같아요" : "현장을 열었어요") + (r.dir === "set" ? " · 사진 원본 폴더도 연결했어요" : "")) + (r.pinSet ? " · 비어 있던 고객 확인 번호를 넣었어요. 이제 고객이 열 때 번호를 물어요" : ""), r.pinSet ? 6000 : 3000);
   if (r.dir === "diff") dirAsk(A); else if (r.dir === "bad") toast(dirBad(r), 5500);
 }
 function route() {
@@ -1372,6 +1377,9 @@ function route() {
     if (CODE) return openSite();
     listView().then(ok => { // 인트라넷 '고객 공유 페이지 만들기'(계약 전)에서 # 뒤로 넘어온 값으로 '현장 추가' 창 채우기
       const A = AUTO; if (!ok || !A || A.m !== "new") return; AUTO = null;
+      // v12: 같은 프로젝트의 현장이 목록에 이미 있으면 ‘현장 추가’ 창 대신 그 현장을 열고 공정 날짜를 맞춤 (여럿이면 서버처럼 먼저 만든 것)
+      const had = A.proj && ok.filter(x => x.proj === A.proj).sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""))[0];
+      if (had) { CODE = had.code; AUTO = Object.assign({}, A, { m: "auto" }); return autoOpen(); }
       const pre = {}; ["name", "manager", "start", "end", "proj", "cust", "pin"].forEach(k => { if (A[k]) pre[k] = A[k]; }); if (A.folder) pre.folder = A.folder;
       if (A.sch.length) pre.stages = A.sch.map(x => ({ n: x.n, s: 0, a: x.a, b: x.b }));
       siteForm(null, pre);

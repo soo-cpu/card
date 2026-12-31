@@ -98,6 +98,10 @@
  *  - 이름·크기에 내용(MD5)까지 같은 파일이 이미 사진 폴더에 있을 때만 그 파일을 씀. 내용을 확인 못 하면 새 파일로 (겹쳐도 잃지 않게) · 지우거나 옮기는 동작 없음
  *  - 프로그램이 만든 폴더는 20번째 칸에 '자동 폴더 <폴더ID>' 로 표시하고 계속 씀 (현장 이름을 바꿔도). 대표가 시트에 직접 적은 폴더는 링크가 와도 바로 바꾸지 않고 dir:'diff'
  *  - 전부터 있던 사진·원본은 그대로 (옮기지 않음)
+ *  - addSite: 프로젝트 번호(proj)가 있고 같은 번호의 살아 있는(숨기지 않은) 현장이 있으면 또 만들지 않음 (잠금 안에서 확인). 새 화면(dup:1)에는 그 현장 코드·이름(exist:true), 옛 화면에는 안내 오류
+ *    그 현장의 값은 아무것도 바꾸지 않음. 번호 없이 만드는 것은 예전 그대로. 숨긴 현장만 있으면 projSite 처럼 새로 만들고 hid:true 로 알림
+ *  - projSite: 이미 있는 현장의 고객 확인 번호 칸이 비어 있을 때만 나중에 온 4자리로 채움 (응답 pinSet). 값이 있으면 절대 안 바꿈 · 다른 프로젝트 번호의 현장이면 안 채움 · 번호 자체는 '기록' 탭에 안 씀
+ *    채워지면 주소만으로 열던 고객도 다음부터 번호를 물음 (의도된 동작)
  */
 
 var TAB = {
@@ -1180,7 +1184,7 @@ var ACTIONS = {
     var pin = pin_(req.pin);
     if (pin === null) pin = '';   // 숫자 4자리가 아니면 넣지 않음
     var sched = Array.isArray(req.stages) ? req.stages.slice(0, 30) : [];
-    var created = false, schedN = 0, r = null, custFilled = false;
+    var created = false, schedN = 0, r = null, custFilled = false, pinSet = false;
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {   // 찾기와 만들기를 한 잠금 안에서 → 같은 proj 가 동시에 두 번 와도 현장은 하나
       if (code) r = site_(code);
@@ -1200,13 +1204,14 @@ var ACTIONS = {
         var nj = mergeSched_(r[7], sched);
         if (nj) { keepOld_(r[0], '공정(JSON)', r[7], who, '인트라넷 공정표로 맞춤' + (proj ? ' ' + proj : '')); setCell_('sites', r._row, 7, nj); schedN = JSON.parse(nj).length; }
         if (!String(r[17] || '') && clean_(req.cust, 30)) { setCell_('sites', r._row, 17, clean_(req.cust, 30)); custFilled = true; }   // 빈 칸만 채움
+        if (pin && !String(r[16] || '').trim() && (!projOf_(r) || projOf_(r) === proj)) { setCell_('sites', r._row, 16, pin); r[16] = pin; pinSet = true; }   // v12: 확인 번호도 빈 칸만. 다른 프로젝트의 현장에는 넣지 않음
       }
-    } finally { lock.releaseLock(); }
+    } finally { SpreadsheetApp.flush(); lock.releaseLock(); }   // v12: 다음 사람이 잠금을 얻었을 때 이 줄이 보이게
     if (created) { try { siteFolder_(r); } catch (x) {} log_('현장 자동 생성', r[0], who, r[1] + ' · ' + proj + (pin ? ' · 확인 번호 있음' : ' · 확인 번호 없음')); }
-    else if (schedN || custFilled) log_('인트라넷 맞춤', r[0], who, (schedN ? '공정표 ' + schedN + '단계' : '') + (custFilled ? ' 고객 이름' : ''));
+    else if (schedN || custFilled || pinSet) log_('인트라넷 맞춤', r[0], who, (schedN ? '공정표 ' + schedN + '단계' : '') + (custFilled ? ' 고객 이름' : '') + (pinSet ? ' 확인 번호(빈 칸 채움)' : ''));
     var dr = { dir: '' };
     try { dr = setDir_(r[0], req.folder, proj, who, req.folderChange === true); } catch (x) { log_('현장 폴더 연결 실패', r[0], who, String(x && x.message || x)); }   // v12: 폴더 때문에 현장 열기가 막히지 않게
-    return { code: r[0], created: created, sched: schedN, pinOn: !!String(r[16] || pin || '').trim(), dir: dr.dir, dirWhy: dr.dirWhy || '' };
+    return { code: r[0], created: created, sched: schedN, pinOn: !!String(r[16] || '').trim(), pinSet: pinSet, dir: dr.dir, dirWhy: dr.dirWhy || '' };
   },
   addSite: function (req) {
     var who = admin_(req);
@@ -1221,16 +1226,23 @@ var ACTIONS = {
       if (ps) { stages = applySched_('[]', ps.rows); warn = ps.warn; }
     }
     var proj = (String(req.proj || '').match(/P-\d{4}-\d{3}/) || [''])[0];
+    var same = null, hid = false;
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
-    try {
-      append_('sites', [code, name, clean_(req.manager, 30), clean_(req.phone, 30), clean_(req.address, 100), day_(req.start), day_(req.end),
+    try {   // v12: 같은 프로젝트의 현장이 있는지 확인과 만들기를 한 잠금 안에서 (projSite 와 같은 규칙)
+      if (proj) rows_('sites').forEach(function (x) { if (projOf_(x) !== proj) return; if (x[13] === 'Y') hid = true; else if (!same) same = x; });
+      if (!same) append_('sites', [code, name, clean_(req.manager, 30), clean_(req.phone, 30), clean_(req.address, 100), day_(req.start), day_(req.end),
                         JSON.stringify(stages), '진행', '', now_(), now_(), '', '', proj ? ('인트라넷 ' + proj) : '', JSON.stringify(pays_(req.payments)), pin, clean_(req.cust, 30)]);
-    } finally { lock.releaseLock(); }
+    } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+    if (same) {   // 아무것도 바꾸지 않음
+      log_('현장 추가 안 함', same[0], who, proj + ' 현장이 이미 있음');
+      if (!req.dup) throw new Error('이 프로젝트의 현장이 이미 있어요 (' + same[1] + ') · 새로 만들지 않았어요. 현장 목록에서 그 현장을 열어 주세요');   // 옛 화면
+      return { code: same[0], exist: true, name: same[1], stages: [], warn: [], dir: '', dirWhy: '' };
+    }
     var r = site_(code); siteFolder_(r);
     log_('현장 추가', code, who, name + (proj ? ' · ' + proj : '') + (stages.length ? ' · 공정 ' + stages.length + '단계' : ''));
     var dr = { dir: '' };
     try { dr = setDir_(code, req.folder, proj, who, false); } catch (x) { log_('현장 폴더 연결 실패', code, who, String(x && x.message || x)); }   // v12
-    return { code: code, stages: stages, warn: warn, dir: dr.dir, dirWhy: dr.dirWhy || '' };
+    return { code: code, stages: stages, warn: warn, hid: hid, dir: dr.dir, dirWhy: dr.dirWhy || '' };
   },
   updateSite: function (req) {
     var who = admin_(req);
