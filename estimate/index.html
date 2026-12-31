@@ -421,7 +421,7 @@ input[type="checkbox"]{width:20px;height:20px;padding:0;flex:none;margin:2px 0 0
    ③ 둘 다 없으면 아래 스냅샷(2026-11-04 v0) 사용
    금액은 모두 공급가(VAT 별도). 합계에서만 부가세 10%를 더해 보여줌 */
 /* 접수·단가 주소 = Apps Script 웹 앱(…/exec). 여기 한 곳에 넣거나, soo17115-cmyk.github.io 첫 화면(index.html)의 WEBAPP 값이 ?w= 로 넘어옴 */
-const WEBAPP_FIXED="";
+const WEBAPP_FIXED="https://script.google.com/macros/s/AKfycbxTK-SBlm21BYGCBSBOYgSNhfMp5H6xZH2klRko7RrAnJs1gKsF_nqFfgOaRrkl5q15ZQ/exec";
 const WEBAPP=(()=>{const ok=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u||"");if(ok(WEBAPP_FIXED))return WEBAPP_FIXED;
   try{const w=new URLSearchParams(location.search).get("w")||"";const ref=document.referrer||"";if(ok(w)&&/^https:\/\/(soo17115-cmyk|soo-cpu)\.github\.io\//.test(ref))return w}catch(e){}return ""})();
 const PRICE_URL=WEBAPP?WEBAPP+"?price=1":"";
