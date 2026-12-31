@@ -49,7 +49,7 @@ const errs=[],dialogs=[];
  const lsKeys=async c=>c.__seed.evaluate(()=>Object.keys(localStorage).filter(k=>k.indexOf('hf-apc')===0));
  const rowsOf=p=>p.evaluate(()=>[...document.querySelectorAll('#view tr[data-open="approvals"][data-id]')].map(x=>x.dataset.id));
  const listed=p=>p.waitForFunction(()=>window.__hfT.S().approvals.length>0&&document.querySelector('#view tr[data-open="approvals"][data-id]')&&!document.getElementById('apPreNote'),null,{timeout:60000});
- const norm=a=>{const x=JSON.parse(JSON.stringify(a));delete x.updatedAt;(x.history||[]).forEach(h=>{delete h.at});return x};
+ const norm=a=>{const x=JSON.parse(JSON.stringify(a));delete x.updatedAt;delete x.okv;/* v0.99-79 결재한 순간의 값 */(x.history||[]).forEach(h=>{delete h.at});return x};
 
  // ───── ① 대표 · 폰: 목록 20줄 · 더 보기 · 검색 ─────
  const C=await newCtx();let p=await open(C,'admin',{setDelay:700});await listed(p);
